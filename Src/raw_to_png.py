@@ -12,8 +12,8 @@ import glob
 import cv2
 import matplotlib.pyplot as plt
 
-raw_dir = "../Data/RAW/"
-png_dir = "../Data/PNG/"
+raw_dir = "../Data/BLUR_RAW/"
+png_dir = "../Data/BLUR_PNG/"
 
 raw_paths = glob.glob(os.path.join(raw_dir, "*.raw"))
 raw_paths.sort()
@@ -26,6 +26,7 @@ for raw_path in raw_paths:
     img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
     cv2.imwrite(png_dir + img_name + ".png", img)
 
+"""
 #### test and viz ####
 raw_path = raw_paths[56]
 img_path = png_dir + raw_path.split(os.sep)[-1][:-4] + ".png"
@@ -34,4 +35,4 @@ img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 plt.imshow(img/65535.0)
 plt.show()
-
+"""

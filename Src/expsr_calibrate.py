@@ -16,7 +16,7 @@ import cv2
 import matplotlib.pyplot as plt
 
 #### static parameters ####
-raw_dir = "../Data/RAW/"
+raw_dir = "../Data/EXPSR_RAW/"
 num_area = 120
 color_chs = ['Red', 'Green', 'Blue']
 num_ch = len(color_chs)
