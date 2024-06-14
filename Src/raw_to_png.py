@@ -11,20 +11,29 @@ import os
 import glob
 import cv2
 import matplotlib.pyplot as plt
+import numpy as np
 
-raw_dir = "../Data/BLUR_RAW/"
-png_dir = "../Data/BLUR_PNG/"
+raw_dir = "../Data/Real/BLUR_RAW/"
+png_dir = "../Data/Real/TEST_PNG/"
 
 raw_paths = glob.glob(os.path.join(raw_dir, "*.raw"))
 raw_paths.sort()
 
 for raw_path in raw_paths:
+# for raw_path in [raw_paths[18]]: # test
     img_name = raw_path.split(os.sep)[-1][:-4]
     raw = rawpy.imread(raw_path)
     img = raw.raw_image
     img = cv2.cvtColor(img, cv2.COLOR_BAYER_RG2BGR)
     img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
     cv2.imwrite(png_dir + img_name + ".png", img)
+    
+    # test if png format changes RAW image data
+    png = cv2.imread(png_dir + img_name + ".png", cv2.IMREAD_UNCHANGED)
+    print(f"max(png), max(img), min(png), min(img) = {np.max(png)}, {np.max(img)}, {np.min(png)}, {np.min(img)}")
+
+
+
 
 """
 #### test and viz ####
