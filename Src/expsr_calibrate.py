@@ -16,7 +16,7 @@ import cv2
 import matplotlib.pyplot as plt
 
 #### static parameters ####
-raw_dir = "../Data/EXPSR_RAW/"
+raw_dir = "../Data/Real/EXPSR_RAW/"
 num_area = 120
 color_chs = ['Red', 'Green', 'Blue']
 num_ch = len(color_chs)
@@ -25,7 +25,7 @@ num_ch = len(color_chs)
 viz_slopes = False
 
 #### read the mask mapping
-area_px_mapping = np.loadtxt("index_mask.txt", dtype=int, delimiter=',')
+area_px_mapping = np.loadtxt("real_index_mask.txt", dtype=int, delimiter=',')
 
 
 #### build the experiment record table
@@ -74,7 +74,7 @@ for record in records:
 #########################################################
 #### calibrate function of exposure to exposure_time ####
 #########################################################
-"""
+
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(ISOs)):
@@ -84,7 +84,7 @@ param_sets.sort(reverse=True, key=lambda x: x[2])
 
 ch_slopes = 3 * [np.array([], dtype=float)] # [ln(pixel_value) / stop]
 for param_set_idx in range(len(param_sets)):
-# for param_set_idx in [0]: # test
+# for param_set_idx in [4]: # test
     if (param_sets[param_set_idx][2] < 2):
         break
     
@@ -127,13 +127,13 @@ for param_set_idx in range(len(param_sets)):
         
         for ch_idx in range(num_ch):
             if (viz_slopes):
-                plt.figure(dpi=120)
+                plt.figure(dpi=200)
                 
             for area_ID_idx in range(0, num_area, 1):
             # for area_ID_idx in range(num_area): # test
                 y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
                 # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                y_axis = np.log(y_axis) # gamma relationship?
+                y_axis = np.log2(y_axis) # gamma relationship?
                 
                 # y_axis = np.copy(area_expsr_STDs[ch_idx, area_ID_idx, :])
                 
@@ -145,29 +145,40 @@ for param_set_idx in range(len(param_sets)):
                 ch_slopes[ch_idx] = np.append(ch_slopes[ch_idx], slopes)
             
             if (viz_slopes):
-                plt.xlabel("lg(exposure time) [ms]")
-                plt.ylabel("ln(pixel_intensity)")
+                plt.xlabel("$\log_2$(exposure time) [ms]", fontsize=14)
+                plt.ylabel("$\log_2$(digital value)", fontsize=14)
                 plt.xlim((3.5, 12.5))
                 plt.ylim((-6.5, 0.5))
-                plt.title(f'{color_chs[ch_idx]}, N = {aprtr_num}, ISO = {ISO}')
+                plt.yticks(fontsize=14)
+                plt.xticks(fontsize=14)
+                plt.title(f'{color_chs[ch_idx]}, N = {aprtr_num}, ISO = {ISO} dB', fontsize=14)
                 plt.show()
 
-distr_bins = np.arange(0, 1.05, 0.05)
+
+distr_bins = np.arange(0, 1.10, 0.05)
 ch_slope_means = []
 print("gamma of (R, G, B):")
 for ch_idx in range(num_ch):
+    
+    plt.figure(dpi=200)
+    plt.title(f'{color_chs[ch_idx]}, exposure time variation', fontsize=14)
     plt.hist(ch_slopes[ch_idx], bins=distr_bins)
+    plt.yticks(fontsize=14)
+    plt.xticks(fontsize=14)
+    plt.xlabel("slope", fontsize=14)
+    plt.ylabel("number of line segments", fontsize=14)
     plt.show()
     
     distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
     distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
 
-    ## pick the first two largest groups to get the averaged slope
+    ## ignore the first group and pick the first two largest groups to get the averaged slope
     x = np.argsort(distr_nums[1:])[::-1][:2] + 1
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
-    print(ch_slope_means[ch_idx] / np.log(2))
-"""
+    print(ch_slope_means[ch_idx])
+
+
 ###########################################################
 #### calibrate function of exposure to aperture number ####
 ###########################################################
@@ -180,8 +191,8 @@ for i in range(len(ISOs)):
 param_sets.sort(reverse=True, key=lambda x: x[0])
 
 ch_slopes = 3 * [np.array([], dtype=float)] # [ln(pixel_value) / stop]
-for param_set_idx in range(len(param_sets)):
-# for param_set_idx in [1]: # test
+# for param_set_idx in range(len(param_sets)):
+for param_set_idx in [6]: # test
     if (param_sets[param_set_idx][0] < 2):
         break
     
@@ -222,13 +233,13 @@ for param_set_idx in range(len(param_sets)):
         ## build y-axis arrays
         for ch_idx in range(num_ch):
             if (viz_slopes):
-                plt.figure(dpi=120)
+                plt.figure(dpi=200)
                 
             for area_ID_idx in range(num_area):
             # for area_ID_idx in range(num_area): # test
                 y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
                 # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                y_axis = np.log(y_axis) # gamma relationship?
+                y_axis = np.log2(y_axis) # gamma relationship?
                 
                 if (viz_slopes):
                     plt.plot(x_axis, y_axis)
@@ -238,11 +249,13 @@ for param_set_idx in range(len(param_sets)):
                 ch_slopes[ch_idx] = np.append(ch_slopes[ch_idx], slopes)
             
             if (viz_slopes):
-                plt.xlabel("lg(aperture number^2) [1/1]")
-                plt.ylabel("ln(pixel intensity)")
+                plt.xlabel("$\log_2$(aperture number$^2$) [1/1]", fontsize=14)
+                plt.ylabel("$\log_2$(digital value)", fontsize=14)
+                plt.yticks(fontsize=14)
+                plt.xticks(fontsize=14)
                 # plt.xlim((1, 6.5))
                 # plt.ylim((-6.5, 0.5))
-                plt.title(f'{color_chs[ch_idx]}, ISO = {ISO},expsr_time = {expsr_time}')
+                plt.title(f'{color_chs[ch_idx]}, ISO = {ISO} dB, expsr_time = {expsr_time} ms', fontsize=14)
                 plt.show()
 
 distr_bins = np.arange(0, 1.05, 0.05)
@@ -260,12 +273,12 @@ for ch_idx in range(num_ch):
     x = np.arange(7, 20)
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
-    print(ch_slope_means[ch_idx] / np.log(2))
+    print(ch_slope_means[ch_idx])
 """
 ###############################################
 #### calibrate function of exposure to ISO ####
 ###############################################
-
+"""
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(expsr_times)):
@@ -275,7 +288,7 @@ param_sets.sort(reverse=True, key=lambda x: x[1])
 
 ch_slopes = 3 * [np.array([], dtype=float)] # [ln(pixel_value) / stop]
 for param_set_idx in range(len(param_sets)):
-# for param_set_idx in [2]: # test
+# for param_set_idx in [1]: # test
     if (param_sets[param_set_idx][1] < 2):
         break
     
@@ -317,13 +330,13 @@ for param_set_idx in range(len(param_sets)):
         ## build y-axis arrays
         for ch_idx in range(num_ch):
             if (viz_slopes):
-                plt.figure(dpi=120)
+                plt.figure(dpi=200)
                 
             for area_ID_idx in range(num_area):
             # for area_ID_idx in range(num_area): # test
                 y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
                 # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                y_axis = np.log(y_axis) # gamma relationship?
+                y_axis = np.log2(y_axis) # gamma relationship?
                 
                 # y_axis = np.copy(area_expsr_STDs[ch_idx, area_ID_idx, :])
                 # y_axis = np.log(y_axis)
@@ -337,16 +350,25 @@ for param_set_idx in range(len(param_sets)):
             if (viz_slopes):
                 # plt.xlim((-0.5, 6.5))
                 # plt.ylim((-5.5, 0.5))
-                plt.xlabel("lg(ISO_times) [x 1/1]")
-                plt.ylabel("ln(pixel intensity)")
-                plt.title(f'{color_chs[ch_idx]}, aperture_num = {aprtr_num}, expsr_time = {expsr_time}')
+                plt.xlabel("$\log_2$(ISO_times) [x 1/1]", fontsize=14)
+                plt.ylabel("$\log_2$(digital value)", fontsize=14)
+                plt.yticks(fontsize=14)
+                plt.xticks(fontsize=14)
+                plt.title(f'{color_chs[ch_idx]}, aperture_num = {aprtr_num}, expsr_time = {expsr_time} ms', fontsize=14)
                 plt.show()
 
-distr_bins = np.arange(0, 1.05, 0.05)
+distr_bins = np.arange(0, 1.10, 0.05)
 ch_slope_means = []
 print("gamma:")
 for ch_idx in range(num_ch):
+    
+    plt.figure(dpi=200)
+    plt.title(f'{color_chs[ch_idx]}, ISO variation')
     plt.hist(ch_slopes[ch_idx], bins=distr_bins)
+    plt.yticks(fontsize=14)
+    plt.xticks(fontsize=14)
+    plt.xlabel("slope", fontsize=14)
+    plt.ylabel("number of line segments", fontsize=14)
     plt.show()
     
     distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
@@ -357,8 +379,8 @@ for ch_idx in range(num_ch):
     # x = np.arange(7, 20)
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
-    print(ch_slope_means[ch_idx] / np.log(2))
-
+    print(ch_slope_means[ch_idx])
+"""
 
 
 

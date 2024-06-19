@@ -95,7 +95,7 @@ for cond in ["synth", "real"]:
         img_dir = "../Data/Real/BLUR_PNG/"
     
     elif (cond == "synth"):
-        img_dir = "../Data/Synth/BLUR_PNG/"
+        img_dir = "../Data/Synth/BLUR_PNG/Round3/"
     
     #### calibrate pixel to actual length mapping
     if (cond == "real"):
@@ -251,3 +251,5 @@ slope, intercept, r_squared, _, _ = scipy.stats.linregress(
 )
 r_squared *= r_squared
 print(f"a={slope:.4f}, b={intercept:.4f}, r_squared={r_squared:.8f}")
+RMSE = np.sqrt(np.mean((synth_defocus_D_ - real_defocus_D_)**2))
+print(f"RMSE: {RMSE}")
