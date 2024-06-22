@@ -78,35 +78,46 @@ def FastDFT(signal_intensity, pixel_locations):
 #### Function set ends ####
 ###########################
 #### static parameters ####
-focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
-depths = [150, 300, 600, 1000, 1500, 2000] # [mm]
-end_pnts_list = [[-35, 35], [-20, 20], [-10, 10], [-7.5,7.5], [-6, 6], [-5, 5]] # [mm]
+# focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
+# depths = [150, 300, 600, 1000, 1500, 2000] # [mm]
+focus_dists = [150, 300, 600, 1000, 2000] # [mm]
+depths = [150, 300, 600, 1000, 2000] # [mm]
+actual_dists = [162, 312, 612, 998, 2023] # [mm]
+# end_pnts_list = [[-35, 35], [-20, 20], [-10, 10], [-7.5,7.5], [-6, 6], [-5, 5]] # [mm]
+end_pnts_list = [[-35, 35], [-15, 15], [-7.5, 7.5], [-6, 6], [-5, 5]] # [mm]
 card_w = 225 # [mm]
+fig_dpi = 200
+fig_font_size = 16
 
 #### arguments ####
-viz = False
+viz = True
 real_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
 synth_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
+img_dir_dict = {}
+img_dir_dict["real"] = "../Data/Real/BLUR_PNG/"
+img_dir_dict["synth"] = "../Data/Synth/BLUR_PNG/Round3/"
 
-for cond in ["synth", "real"]:
-# for cond in ["synth"]: # test
-    
-    if (cond == "real"):
-        img_dir = "../Data/Real/BLUR_PNG/"
-    
-    elif (cond == "synth"):
-        img_dir = "../Data/Synth/BLUR_PNG/Round3/"
+# for cond in ["synth", "real"]:
+for cond in ["synth"]: # test
+
+    img_dir = img_dir_dict[cond]
     
     #### calibrate pixel to actual length mapping
     if (cond == "real"):
-        pntAs = [[0, 0], [320, 927], [703, 827], [828, 805], [904, 768], [938, 762]] # [px]
-        pntBs = [[np.inf, np.inf], [1732, 940], [1365, 828], [1212, 808], [1157, 772], [1123, 763]] # [px]
+        # pntAs = [[0, 0], [320, 927], [703, 827], [828, 805], [904, 768], [938, 762]] # [px]
+        # pntBs = [[np.inf, np.inf], [1732, 940], [1365, 828], [1212, 808], [1157, 772], [1123, 763]] # [px]
+        pntAs = [[0, 0], [320, 927], [703, 827], [828, 805], [938, 762]] # [px]
+        pntBs = [[np.inf, np.inf], [1732, 940], [1365, 828], [1212, 808], [1123, 763]] # [px]
     
     elif (cond == "synth"):
-        ROI_x = [[10, 2038], [433, 1610], [725, 1320], [863, 1203], [916, 1142], [948, 1110]] # [px]
-        ROI_y = [[10, 1526], [10, 1526], [368, 1165], [525, 1010], [608, 927], [652, 884]] # [px]
-        pntAs = [[0, 0], [427, 0], [719, 0], [837, 0], [900, 0], [934, 0]] # [px]
-        pntBs = [[np.inf, np.inf], [1616, 0], [1326, 0], [1209, 0], [1148, 0], [1116, 0]] # [px]
+        # ROI_x = [[10, 2038], [433, 1610], [725, 1320], [863, 1203], [916, 1142], [948, 1110]] # [px]
+        # ROI_y = [[10, 1526], [10, 1526], [368, 1165], [525, 1010], [608, 927], [652, 884]] # [px]
+        # pntAs = [[0, 0], [427, 0], [719, 0], [837, 0], [900, 0], [934, 0]] # [px]
+        # pntBs = [[np.inf, np.inf], [1616, 0], [1326, 0], [1209, 0], [1148, 0], [1116, 0]] # [px]
+        ROI_x = [[10, 2038], [433, 1610], [725, 1320], [863, 1203], [948, 1110]] # [px]
+        ROI_y = [[10, 1526], [10, 1526], [368, 1165], [525, 1010], [652, 884]] # [px]
+        pntAs = [[0, 0], [427, 0], [719, 0], [837, 0], [934, 0]] # [px]
+        pntBs = [[np.inf, np.inf], [1616, 0], [1326, 0], [1209, 0], [1116, 0]] # [px]
         
         
     px_to_lengths = np.linalg.norm(np.array(pntBs) - np.array(pntAs), ord=2, axis=1)
@@ -126,7 +137,7 @@ for cond in ["synth", "real"]:
         focus_dist = focus_dists[focus_dist_idx]
         # print(f"{cond} defocus diameters of U = {focus_dist} mm: [mm]")
         if (viz):
-            plt.figure(dpi=150)
+            plt.figure(dpi=fig_dpi)
         
         for depth_idx in range(len(depths)):
         # for depth_idx in [3]: # test
@@ -208,7 +219,7 @@ for cond in ["synth", "real"]:
             
             if (viz):
                 # plt.scatter(x_coord, y_coord,s=10)        
-                plt.plot(x_coord, y_coord, label=f"d={depth} mm")
+                plt.plot(x_coord, y_coord, label=f"d={actual_dists[depth_idx]} mm")
             
             # Y, X = FastDFT(y_coord, x_coord)
             # Y = (Y - np.min(Y)) / (np.max(Y) - np.min(Y))
@@ -219,17 +230,19 @@ for cond in ["synth", "real"]:
         if (viz):
             plt.xlim(end_pnts_list[focus_dist_idx])
             # plt.xlim([-6, 6])
-            plt.title(f'{cond}, U = {focus_dist} mm')
+            plt.title(f'{cond}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
             
-            plt.xlabel('aligned pixel position [mm]')
-            plt.ylabel('relative intensity')
+            plt.xlabel('aligned pixel position [mm]', fontsize=fig_font_size)
+            plt.ylabel('relative intensity', fontsize=fig_font_size)
+            plt.yticks(fontsize=fig_font_size)
+            plt.xticks(fontsize=fig_font_size)
             
             # plt.xlabel('spacial frequency [cycle/mm]')
             # plt.ylabel('magnitude')
             
-            plt.legend()
+            plt.legend(fontsize=fig_font_size-2)
             plt.show()
-        
+"""
 #### linear regression ####
 ## Consider all focus distances
 # slope, intercept, r_squared, _, _ = scipy.stats.linregress(
@@ -239,8 +252,8 @@ for cond in ["synth", "real"]:
 # print(f"a={slope:.4f}, b={intercept:.4f}, r_squared={r_squared:.8f}")
 
 ## Only consider U = 150, 300 mm
-synth_defocus_D_ = np.delete(np.delete(synth_defocus_D, (4), axis=0), (4), axis=1)
-real_defocus_D_ = np.delete(np.delete(real_defocus_D, (4), axis=0), (4), axis=1)
+# synth_defocus_D_ = np.delete(np.delete(synth_defocus_D, (4), axis=0), (4), axis=1)
+# real_defocus_D_ = np.delete(np.delete(real_defocus_D, (4), axis=0), (4), axis=1)
 synth_defocus_D_ = synth_defocus_D_[~np.eye(synth_defocus_D_.shape[0], dtype=bool)].reshape(synth_defocus_D_.shape[0], -1)
 real_defocus_D_ = real_defocus_D_[~np.eye(real_defocus_D_.shape[0], dtype=bool)].reshape(real_defocus_D_.shape[0], -1)
 
@@ -253,3 +266,5 @@ r_squared *= r_squared
 print(f"a={slope:.4f}, b={intercept:.4f}, r_squared={r_squared:.8f}")
 RMSE = np.sqrt(np.mean((synth_defocus_D_ - real_defocus_D_)**2))
 print(f"RMSE: {RMSE}")
+"""
+
