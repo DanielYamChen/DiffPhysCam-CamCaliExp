@@ -72,7 +72,7 @@ for record in records:
 #########################################################
 #### calibrate function of exposure to exposure_time ####
 #########################################################
-"""
+
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(ISOs)):
@@ -112,7 +112,7 @@ for param_set_idx in range(len(param_sets)):
                 px_idxs = area_px_mapping[area_px_mapping[:, 0] == area_ID, 1]
                 for ch_idx in range(num_ch):
                     STD = np.std(img_flat[px_idxs, ch_idx])
-                    if (expsr_time_idx_idx > 0 and  STD < area_expsr_STDs[ch_idx, area_ID_idx, expsr_time_idx_idx-1]):
+                    if (expsr_time_idx_idx > 0 and STD < area_expsr_STDs[ch_idx, area_ID_idx, expsr_time_idx_idx-1]):
                         area_expsr_STDs[ch_idx, area_ID_idx, expsr_time_idx_idx] = area_expsr_STDs[ch_idx, area_ID_idx, expsr_time_idx_idx-1]
                     
                     else:
@@ -121,7 +121,7 @@ for param_set_idx in range(len(param_sets)):
         #### visualize statistic results ####
         ## build x-axis array
         x_axis = np.array(expsr_times)[expsr_time_idxs]
-        x_axis = np.log2(x_axis)
+        # x_axis = np.log2(x_axis)
         
         ## build y-axis arrays and collect channel slopes
         
@@ -134,13 +134,16 @@ for param_set_idx in range(len(param_sets)):
                 y_axis = np.copy(area_expsr_STDs[ch_idx, area_ID_idx, :])
                 
                 # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                y_axis = np.log2(y_axis) # gamma relationship?
+                # y_axis = np.log2(y_axis) # gamma relationship?
                 
                 if (viz_slopes): # viz
                     plt.plot(x_axis, y_axis)
                     # plt.plot(np.log(x_axis), y_axis)
                 
                 slopes = np.divide(np.diff(y_axis), np.diff(x_axis))
+                lg2_slopes = np.divide(np.diff(np.log2(y_axis)), np.diff(np.log2(x_axis)))
+                slopes = slopes[lg2_slopes > 0.3]
+                
                 ch_slopes[ch_idx] = np.append(ch_slopes[ch_idx], slopes)
             
             if (viz_slopes):
@@ -154,12 +157,12 @@ for param_set_idx in range(len(param_sets)):
                 plt.show()
 
 
-distr_bins = np.arange(0, 1.10, 0.05)
+distr_bins = np.arange(0, 0.0015, 0.0015/20)
 ch_slope_means = []
 print("gamma of (R, G, B):")
 for ch_idx in range(num_ch):
     
-    plt.figure(dpi=200)
+    plt.figure(dpi=100)
     plt.title(f'{color_chs[ch_idx]}, exposure time variation', fontsize=14)
     plt.hist(ch_slopes[ch_idx], bins=distr_bins)
     plt.yticks(fontsize=14)
@@ -173,11 +176,11 @@ for ch_idx in range(num_ch):
 
     ## ignore the first group and pick the first two largest groups to get the averaged slope
     # x = np.argsort(distr_nums[1:])[::-1][:2] + 1
-    x = np.arange(1, 21)
+    x = np.arange(0, len(distr_bins)-1)
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
     print(f"ch_slope_means[{ch_idx}]={ch_slope_means[ch_idx]}")
-"""
+
 
 ###########################################################
 #### calibrate function of exposure to aperture number ####
@@ -283,7 +286,7 @@ for ch_idx in range(num_ch):
 ###############################################
 #### calibrate function of exposure to ISO ####
 ###############################################
-
+"""
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(expsr_times)):
@@ -390,7 +393,7 @@ for ch_idx in range(num_ch):
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
     print(ch_slope_means[ch_idx])
-
+"""
 
 
 

@@ -325,7 +325,8 @@ for param_set_idx in range(len(param_sets)):
         #### visualize statistic results
         ## build x-axis array
         x_axis = np.array(ISOs)[ISO_idxs]
-        x_axis = np.log2(np.power(10, (x_axis / 20.0)))
+        x_axis = np.power(10, (x_axis / 20.0))
+        x_axis = np.log2(x_axis)
         
         ## build y-axis arrays
         for ch_idx in range(num_ch):
