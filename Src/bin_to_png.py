@@ -12,6 +12,9 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
+sound_duration = 0.3  # seconds
+sound_freq = 440  # Hz
+
 ## read images from bin files
 def ReadImageFromFile(file_path):
     with open(file_path, 'rb') as file:
@@ -62,3 +65,5 @@ for bin_path in bin_paths:
 # img = cv2.cvtColor(img, cv2.COLOR_BGRA2RGBA)
 # plt.imshow(img/65535.0)
 # plt.show()
+
+os.system('play -nq -t alsa synth {} sine {}'.format(sound_duration, sound_freq))
