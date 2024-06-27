@@ -222,6 +222,33 @@ def Reorder(x, indices):
     return reordered_x
 
 
+## separate areas by green color and return contours and corresponding centers
+def SegmentByGreen(image_path, clr_thres):  # Default fill color is red
+    # Read the image
+    img = cv2.imread(image_path)
+    
+    # Define the range of green color in RGB
+    lower_green = np.array([0, 128, 0])  
+    upper_green = np.array([0, 255, 0])
+    
+    thresh = cv2.bitwise_not(cv2.inRange(img, lower_green, upper_green))
+
+    # Find contours
+    contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    num_blocks = len(contours)
+    
+    # Sort contours based on the centroid coordinates
+    contours_sorted = sorted(contours, key=lambda c: (GetContourCenter(c)[1], GetContourCenter(c)[0]))
+        
+    
+    centers = []
+    for contour in contours_sorted:
+        centers.append(GetContourCenter(contour))
+    
+    centers = np.vstack(centers)
+    
+    return centers, contours, num_blocks
+
 ## separate areas by black color and return contours and corresponding centers
 def SegmentByBlack(image_path, clr_thres):  # Default fill color is red
     # Read the image
@@ -286,6 +313,7 @@ def FillColor(image_path, contours, show_idx=False):  # Default fill color is re
 ##############
 #### get and save block-index-mapping array ####
 """
+## old code
 output_img, num_blocks = SegmentByBlackAndFillColor(cond + "_" + sample_name, show_idx=False)  # Cyan fill
 # plt.imshow(output_img)
 print(f'number of blocks = {num_blocks}')
@@ -303,6 +331,7 @@ idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
 # np.savetxt(cond + "_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
 """
 
+"""
 #### get and save noted block-index-mask image
 synth_centers, synth_contours, synth_num_blocks = SegmentByBlack("./synth_" + sample_name, 1)
 real_centers, real_contours, real_num_blocks = SegmentByBlack("./real_" + sample_name, 10)
@@ -359,8 +388,24 @@ for px_idx in range(len(real_output)):
 idx_px_mapping = np.vstack(idx_px_mapping)
 idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
 np.savetxt("real_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
+"""
 
+noise_centers, noise_contours, noise_num_blocks = SegmentByGreen("./noise_" + sample_name, 10)
+noted_noise_output_img, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=True)  # Cyan fill
+cv2.imwrite("noted_noise_" + mask_name + ".png", cv2.cvtColor(noted_noise_output_img, cv2.COLOR_RGB2BGR))
 
+#### save noise-test block-index-mapping array
+noise_output, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=False)
+plt.imshow(noise_output)
+plt.show()
 
+## build area_index to pixel index mapping
+noise_output = noise_output[:, :, 0].reshape(-1)
+idx_px_mapping = list()
+for px_idx in range(len(noise_output)):
+    if (noise_output[px_idx] > 0):
+        idx_px_mapping.append([noise_output[px_idx], px_idx])
 
-
+idx_px_mapping = np.vstack(idx_px_mapping)
+idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
+np.savetxt("noise_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')

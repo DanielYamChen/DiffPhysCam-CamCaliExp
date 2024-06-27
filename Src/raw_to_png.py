@@ -13,8 +13,8 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-raw_dir = "../Data/Real/BLUR_RAW/"
-png_dir = "../Data/Real/TEST_PNG/"
+raw_dir = "../Data/Real/NOISE_RAW/"
+png_dir = "../Data/Real/NOISE_PNG/"
 
 raw_paths = glob.glob(os.path.join(raw_dir, "*.raw"))
 raw_paths.sort()
@@ -29,8 +29,8 @@ for raw_path in raw_paths:
     cv2.imwrite(png_dir + img_name + ".png", img)
     
     # test if png format changes RAW image data
-    png = cv2.imread(png_dir + img_name + ".png", cv2.IMREAD_UNCHANGED)
-    print(f"max(png), max(img), min(png), min(img) = {np.max(png)}, {np.max(img)}, {np.min(png)}, {np.min(img)}")
+    # png = cv2.imread(png_dir + img_name + ".png", cv2.IMREAD_UNCHANGED)
+    # print(f"max(png), max(img), min(png), min(img) = {np.max(png)}, {np.max(img)}, {np.min(png)}, {np.min(img)}")
 
 
 
