@@ -13,8 +13,8 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-raw_dir = "../Data/Real/NOISE_RAW/"
-png_dir = "../Data/Real/NOISE_PNG/"
+raw_dir = "../Data/Real/DISTORT_RAW/"
+png_dir = "../Data/Real/DISTORT_PNG/"
 
 raw_paths = glob.glob(os.path.join(raw_dir, "*.raw"))
 raw_paths.sort()

@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+drop-off calibration of vignetting effect
+
+@author: Bo-Hsun Chen
+"""
+
+import numpy as np
+import glob
+import os
+import cv2
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from math import pi
+
+'''
+x = (j - (img_w - 1)/2) / img_w * L;
+y = (i - (img_h - 1) / 2) / img_w * L;
+        
+Out_ij = In_ij * (1 - G_vignet * (1 - cos(atan(sqrt(x^2 + y^2) / f))^4))
+'''
+
+#### static parameters ####
+png_dir = "../Data/Real/VIGNET_PNG/"
+focal_length = 5 # [mm]
+hFOV = 55.7 * pi / 180.0 # [rad]
+sensor_width = 2 * focal_length * np.tan(hFOV / 2)
+tol = 0.04
+
+## collect all img paths
+png_paths = glob.glob(os.path.join(png_dir, "*.png"))
+png_paths.sort()
+
+img_h = 1536
+img_w = 2048
+
+x = (np.arange(img_w) - (img_w - 1)/2.0) * (sensor_width / img_w)
+y = (np.arange(img_h) - (img_h - 1)/2.0) * (sensor_width / img_w)
+# y = 0
+theta = np.arctan(np.sqrt(x**2 + y[:, np.newaxis]**2) / focal_length) * np.sign(x)
+# theta = np.arctan(np.sqrt(x**2 + y**2) / focal_length) * np.sign(x)
+
+theta = theta.reshape(-1)
+
+# for i in range(img_h):
+#     for j in range(img_w):
+#         x = (j - (img_w - 1)/2.0) * (sensor_width / img_w)
+#         y = (i - (img_h - 1)/2.0) * (sensor_width / img_w)
+#         cos_theta[i, j] = np.cos(np.arctan(np.sqrt(x**2 + y**2) / focal_length))
+
+## read all imgs and calculate vignetting w.r.t. \cos(\theta) relationship
+img_avg = []
+for png_path in png_paths:
+# for png_path in [png_paths[0]]: # test
+    
+    # print(png_path.split(os.sep)[-1])
+    
+    img = cv2.imread(png_path, cv2.IMREAD_UNCHANGED)
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) / 65535.0 # convert to gray and 1.0 
+    
+    img = img.reshape(-1)
+    # img = img[img_h//2, :].reshape(-1)
+    
+    # ignore outlier points if larger than center pixel's intensity
+    cntr_idx = np.argmin(np.abs(theta))
+    indices_to_ignore = (img > img[cntr_idx] + tol)
+    # print(f'sum(indices_to_del): {np.sum(indices_to_del)}')
+    # theta = np.delete(theta, indices_to_del)
+    # img = np.delete(img, indices_to_del)
+    img[indices_to_ignore] = np.nan
+    
+    ## align the center intensity to 1.0
+    img = img + (1.0 - img[cntr_idx])
+    
+    ## collect data
+    img_avg.append(img)
+    
+    ## viz
+    ## sort the arrays according to theta and plot
+    # plt.plot(np.sort(theta), [x for _, x in sorted(zip(theta, img))])
+    # plt.scatter(theta.reshape(-1), img[int(img_h/2), :].reshape(-1))
+
+img_avg = np.vstack(img_avg)
+img_avg = np.nanmean(img_avg, axis=0)
+
+## remove NaN values
+indices_to_del = np.isnan(img_avg)
+theta = np.delete(theta, indices_to_del)
+img_avg = np.delete(img_avg, indices_to_del)
+
+## viz
+## sort the arrays according to theta and plot
+# plt.plot(np.sort(theta), [x for _, x in sorted(zip(theta, img_avg))])
+# plt.show()
+
+img_avg = np.array([x for _, x in sorted(zip(theta, img_avg))])
+theta = np.sort(theta)
+
+#### calibration
+# data_len = len(theta)//2
+# X = theta[data_len:]
+X = np.copy(theta)
+# Y = img_avg[data_len:]
+Y = np.copy(img_avg)
+theta = np.copy(X)
+
+X = 1.0 - np.cos(X)**4
+X = X.reshape(-1, 1)
+Y = 1.0 - Y
+
+plt.plot(X, Y)
+plt.show()
+
+plt.plot(theta, X)
+plt.show()
+plt.plot(theta, Y)
+plt.show()
+
+reg = LinearRegression(fit_intercept=True).fit(X, Y)
+print(f"G_vignet = {reg.coef_[0]:.6f}")
+print(f"R^2 = {reg.score(X, Y):.6f}")
+
+    
