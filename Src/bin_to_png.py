@@ -36,6 +36,7 @@ def ReadImageFromFile(file_path):
         return image
 
 
+#### arguments ####
 bin_dir = "/home/bohsun/UW_Madison/Research/build_chrono_internal/bin/PHYS_CAM_CALIBRATE/phys_cam/BIN/"
 png_dir = "/home/bohsun/UW_Madison/Research/build_chrono_internal/bin/PHYS_CAM_CALIBRATE/phys_cam/PNG/"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-drop-off calibration of vignetting effect
+exposure drop-off calibration of vignetting effect
 
 @author: Bo-Hsun Chen
 """
@@ -22,11 +22,14 @@ Out_ij = In_ij * (1 - G_vignet * (1 - cos(atan(sqrt(x^2 + y^2) / f))^4))
 '''
 
 #### static parameters ####
-png_dir = "../Data/Real/VIGNET_PNG/"
 focal_length = 5 # [mm]
 hFOV = 55.7 * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2)
 tol = 0.04
+
+#### arguments ####
+png_dir = "../Data/Real/VIGNET_PNG/"
+
 
 ## collect all img paths
 png_paths = glob.glob(os.path.join(png_dir, "*.png"))
