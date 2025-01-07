@@ -74,7 +74,7 @@ for record in records:
 #########################################################
 #### calibrate function of exposure to exposure_time ####
 #########################################################
-
+"""
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(ISOs)):
@@ -177,7 +177,7 @@ for ch_idx in range(num_ch):
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
     print(ch_slope_means[ch_idx])
-
+"""
 
 ###########################################################
 #### calibrate function of exposure to aperture number ####
@@ -278,7 +278,7 @@ for ch_idx in range(num_ch):
 ###############################################
 #### calibrate function of exposure to ISO ####
 ###############################################
-"""
+
 param_sets = list()
 for i in range(len(aprtr_nums)):
     for j in range(len(expsr_times)):
@@ -381,7 +381,7 @@ for ch_idx in range(num_ch):
     ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
     
     print(ch_slope_means[ch_idx])
-"""
+
 
 
 

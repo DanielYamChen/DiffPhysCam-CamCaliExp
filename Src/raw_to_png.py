@@ -13,8 +13,8 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-raw_dir = "../Data/Real/DISTORT_RAW/"
-png_dir = "../Data/Real/DISTORT_PNG/"
+raw_dir = "/home/bohsun/UW_Madison/Research/DiffCamExp/ExpData/RAW/old/"
+png_dir = "/home/bohsun/UW_Madison/Research/DiffCamExp/ExpData/PNG/"
 
 raw_paths = glob.glob(os.path.join(raw_dir, "*.raw"))
 raw_paths.sort()
@@ -23,6 +23,7 @@ for raw_path in raw_paths:
 # for raw_path in [raw_paths[18]]: # test
     img_name = raw_path.split(os.sep)[-1][:-4]
     raw = rawpy.imread(raw_path)
+    
     img = raw.raw_image
     img = cv2.cvtColor(img, cv2.COLOR_BAYER_RG2BGR)
     img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)

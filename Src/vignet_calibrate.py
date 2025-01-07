@@ -115,13 +115,23 @@ Y = 1.0 - Y
 plt.plot(X, Y)
 plt.show()
 
-plt.plot(theta, X)
-plt.show()
-plt.plot(theta, Y)
-plt.show()
-
 reg = LinearRegression(fit_intercept=True).fit(X, Y)
 print(f"G_vignet = {reg.coef_[0]:.6f}")
 print(f"R^2 = {reg.score(X, Y):.6f}")
+
+plt.plot(theta, X)
+plt.show()
+
+plt.figure(dpi=200)
+plt.scatter(theta * 180/pi, Y, s=1)
+plt.plot(theta * 180/pi, reg.coef_[0] * X, color='black')
+plt.xlabel("ray angle [deg]", fontsize=18)
+plt.ylabel("intensity falloff ratio", fontsize=18)
+plt.xticks(fontsize=18)
+plt.yticks(fontsize=18)
+
+plt.show()
+
+
 
     

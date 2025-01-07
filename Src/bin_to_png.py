@@ -37,8 +37,8 @@ def ReadImageFromFile(file_path):
 
 
 #### arguments ####
-bin_dir = "/home/bohsun/UW_Madison/Research/build_chrono_internal/bin/PHYS_CAM_CALIBRATE/phys_cam/BIN/"
-png_dir = "/home/bohsun/UW_Madison/Research/build_chrono_internal/bin/PHYS_CAM_CALIBRATE/phys_cam/PNG/"
+bin_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/phys_cam/BIN/"
+png_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/phys_cam/PNG/"
 
 bin_paths = glob.glob(bin_dir + "/**/*.bin", recursive=True)
 bin_paths.sort()

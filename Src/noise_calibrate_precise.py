@@ -43,7 +43,7 @@ png_names.sort()
 Xs = [] # X = (real_area_RGB_mean - b) / ISO
 Ys = [] # Y = real_area_RGB_var / ISO**2
 # for png_name in png_names:
-for png_name in [png_names[11]]: # test, N_040_ISO_0_t_0256
+for png_name in [png_names[0]]: # test, N_040_ISO_0_t_0256
     
     aprtr_num, ISO, expsr_time = png_name[:-4].split('_')[1::2] # [1/10], [dB], [ms]
     
@@ -87,13 +87,6 @@ Ys = np.vstack(Ys)
 # gamma = [1.20407, 1.32903, 1.07102]
 gamma = [1.0, 1.0, 1.0]
 
-#### check
-plt.figure(dpi=150)
-plt.scatter(Xs[:, 1], np.power(Ys[:, 1], 1/gamma[0]))
-# plt.ylim([0, 8e-8])
-plt.show()
-
-
 
 slopes, intercepts, r_squareds = [], [], []
 for ch_idx in range(num_ch):
@@ -114,6 +107,32 @@ intercepts = np.hstack(intercepts)
 
 noise_gains = np.sqrt(slopes)
 sigma_reads = np.sqrt(intercepts)
+
+print(f"noise_gains={noise_gains}")
+print(f"sigma_reads={sigma_reads}")
+
+#### viz ####
+ch_idx = 1
+fontsize = 15
+plt.figure(dpi=200)
+plt.scatter(Xs[:, ch_idx], np.power(Ys[:, ch_idx], 1/gamma[0]), s=3*fontsize)
+plt.plot(
+    Xs[:, ch_idx],
+    slopes[ch_idx] * Xs[:, ch_idx] + intercepts[ch_idx],
+    color='black'
+)
+# plt.ylim([0, 8e-8])
+plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
+plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
+plt.xticks(fontsize=fontsize)
+plt.yticks(fontsize=fontsize)
+plt.yaxis.offsetText.set_fontsize(fontsize)
+plt.show()
+
+
+
+
+plt.show()
 
 
 # slope, intercept, r_squared, _, _ = scipy.stats.linregress(

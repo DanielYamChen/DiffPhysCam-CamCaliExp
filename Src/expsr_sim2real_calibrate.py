@@ -13,9 +13,16 @@ import rawpy
 import cv2
 import matplotlib.pyplot as plt
 import scipy
+import sklearn
 from sklearn.linear_model import LinearRegression
+from math import pi
+import importlib.util
+import sys
+import torch
+import json
 
 #### static parameters ####
+device ="cuda"
 num_area = 120
 color_chs = ['(a) Red', '(b) Green', '(c) Blue']
 num_ch = len(color_chs)
@@ -23,15 +30,91 @@ real_area_px_mapping = np.loadtxt("./real_index_mask.txt", dtype=int, delimiter=
 synth_area_px_mapping = np.loadtxt("./synth_index_mask.txt", dtype=int, delimiter=',')
 # QEs = [0.4453, 0.5621, 0.4713]
 saturation_thres = 0.99
+img_w = 2048
+img_h = 1536
+
+#### arguments ####
+real_dir = "../Data/Real/EXPSR_PNG/"
+synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
+radiance_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_radiance.png" # synthetic radiance path
+phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
+cam_configs_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
+
+
+#### import phys_cam model from MyDiffRecMC repo ####
+spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
+my_modules = importlib.util.module_from_spec(spec)
+sys.modules["module.name"] = my_modules
+spec.loader.exec_module(my_modules)
+phys_cam = my_modules.PhysDiffCamera(img_h, img_w, 1234, 'cuda')
+
+focal_length = 0.005 # [m]
+pixel_size = 3.45e-6 # [m]
+
+gain_params = {
+    # 'defocus_gain': 5.5227,
+    'defocus_gain': 0.,
+    'defocus_bias': 0.,
+    'vignet_gain': 0.483918,
+    'aggregator_gain': 1.0e8, # proportional gain of illumination aggregation, [1/1]
+    'expsr2dv_gains': [1., 1., 1.],
+    # 'expsr2dv_biases': [0., 0., 0.],
+    'expsr2dv_gamma': 0.,
+    'expsr2dv_crf_type': 'linear',
+    'max_CoC': 31,
+}
+
+noise_params = {
+    'dark_currents': [0., 0., 0.], # dark currents and hot-pixel noises, [electron/sec]
+    'noise_gains': [0., 0., 0.], # temporal noise gains, [1/1]
+    'STD_reads': [0., 0., 0.], # STDs of FPN and readout noises, [electron]
+    'FPN_rng_seed': 1234, # seed of random number generator for readout and FPN noises
+}
+
+
+box_inside_len = 1.0 # [m]
+scene_center = np.array([box_inside_len/2, 0., box_inside_len/2])
+nominal_light_center_posi = np.array([0.250, 0.275, box_inside_len])
+max_scene_light = 1800 * 0.10 / np.sum((scene_center - nominal_light_center_posi)**2) # [lux = lumen/m^2]
+
+## lens parameters (Arducam LN042 5mm lens)
+hFOV = hFOV = 55.7 * pi / 180.0 # [rad]
+sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
+
+phys_cam.BuildVignetMask(sensor_width, focal_length) 
+phys_cam.artifact_switches = {
+    "vignetting": True,
+    "defocus_blur": False,
+    "aggregate": True,
+    "add_noise": False,
+    "expsr2dv": True,
+}
+
+## read synthetic radiance
+radiance = cv2.imread(radiance_path, cv2.IMREAD_UNCHANGED)
+radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
+radiance = radiance.astype(float) / np.iinfo(radiance.dtype).max
+
+## read camera configurations
+with open(cam_configs_path) as json_file:
+    cam_configs_dict = json.load(json_file)
+
+
+# [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
+# cam_ctrl_params = [4.0, 0.256, 100, 0.005, 0.]  # debug
+
+# img = phys_cam(
+#     torch.tensor(radiance).unsqueeze(0).to(device),
+#     None,
+#     torch.tensor([cam_ctrl_params], dtype=torch.float32),
+#     -1, -1,
+# )[0].cpu().numpy()
+
 
 # synth_RGB_dark_current = np.array([1.0, 1.0, 1.0], dtype=float) # Round 0
 # synth_RGB_dark_current = np.array([0.000177714, 0.000265568, 0.000650614], dtype=float) # Round 1
 # synth_RGB_dark_current = np.array([0.000139634, 0.00031609, 0.000671544], dtype=float) # Round 2
-synth_RGB_dark_current = np.array([0.000166311, 0.000341295, 0.000680946], dtype=float) # Round 3
-
-#### argument parameters ####
-real_dir = "../Data/Real/EXPSR_PNG/"
-synth_dir = "../Data/Synth/EXPSR_PNG/"
+# synth_RGB_dark_current = np.array([0.000166311, 0.000341295, 0.000680946], dtype=float) # Round 3
 
 png_paths = glob.glob(os.path.join(real_dir, "*.png"))
 png_names = []
@@ -40,11 +123,163 @@ for png_path in png_paths:
 
 png_names.sort()
 
+#################################### Formula ##################################
+## photo <-> (C * ISO * expsr_time * radiance / aprtr_num**2 * rgb_QEs + ISO * expsr_time * dark_currents) + expsr2dv_biases
+## photo <-> ISO * expsr_time * (C * radiance / aprtr_num**2 * rgb_QEs + dark_currents) + expsr2dv_biases
+##
+###############################################################################
+### initial values of parameters for calibration
+rgb_QEs = np.array([1.0, 1.0, 1.0], dtype=float)
+gain_params['expsr2dv_biases'] = [0., 0., 0.]
+synth_RGB_dark_current = np.array([1.0, 1.0, 1.0], dtype=float) # Round 0
+#### iterative linear regression
+num_rounds = 4
+for round_idx in range(num_rounds):
+    phys_cam.SetModelParameters(sensor_width, pixel_size, max_scene_light, rgb_QEs, gain_params, noise_params)
+    
+    real_area_RGB_means = []
+    synth_area_RGB_means = []
+    synth_RGB_dark_signals = []
+    
+    
+    for png_name_idx in range(len(png_names)):
+    # for png_name_idx in range(5): # debug
+        png_name = png_names[png_name_idx]
+        aprtr_num, ISO, expsr_time = png_name[:-4].split('_')[1::2] # [1/10], [dB], [ms]
+        
+        aprtr_num = int(aprtr_num) / 10.0 # [1/1]
+        ISO = np.power(10, (int(ISO) / 20.0)) * 100.0 # [%]
+        expsr_time = int(expsr_time) / 1000.0 # [sec]
+        
+        photo_path = os.path.join(real_dir, png_name)
+        
+        photo = cv2.imread(photo_path, cv2.IMREAD_UNCHANGED)
+        photo = cv2.cvtColor(photo, cv2.COLOR_BGR2RGB).astype(float) / np.iinfo(photo.dtype).max
+        # plt.imshow(photo)
+        # plt.show()
+        photo_flat = photo.reshape(-1, 3)
+        
+        # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
+        cam_config = [aprtr_num, expsr_time, ISO, 0.005, 0.]  # debug
+    
+        img = phys_cam(
+            torch.tensor(radiance).unsqueeze(0).to(device),
+            None,
+            torch.tensor([cam_config], dtype=torch.float32),
+            -1, -1,
+        )[0].cpu().numpy()
+        # plt.imshow(img)
+        # plt.show()
+        img_flat = img.reshape(-1, 3)
+        
+        for area_ID_idx in range(num_area):
+        # for area_ID_idx in [1]: # debug
+            area_ID = area_ID_idx + 1
+            
+            px_idxs = real_area_px_mapping[real_area_px_mapping[:, 0] == area_ID, 1]
+            real_mean = np.mean(photo_flat[px_idxs, :], axis=0)
+            
+            ## check if saturation, skip this data record
+            if ((real_mean > saturation_thres).any()):
+                continue
+            
+            real_area_RGB_means.append(real_mean)
+            
+            px_idxs = synth_area_px_mapping[synth_area_px_mapping[:, 0] == area_ID, 1]
+            synth_mean = np.mean(img_flat[px_idxs, :], axis=0)
+            synth_area_RGB_means.append(synth_mean)
+            
+            synth_RGB_dark_signals.append(ISO * expsr_time * synth_RGB_dark_current)
+            
+        ## log
+        # if ((png_name_idx + 1) % 10 == 0):
+        #     print(f"Img[{png_name_idx + 1} / {len(png_names)}]")
+        
+    real_area_RGB_means = np.vstack(real_area_RGB_means)
+    synth_area_RGB_means = np.vstack(synth_area_RGB_means)
+    synth_RGB_dark_signals = np.vstack(synth_RGB_dark_signals)
+    
+    ## calculate RMSE
+    RMSE = np.sqrt(np.mean((synth_area_RGB_means + synth_RGB_dark_signals - real_area_RGB_means)**2)) 
+    print(f"Round {round_idx}, RMSE: {RMSE:.6f}")
+    print(f"  Red: {rgb_QEs[0]:.5f}, {synth_RGB_dark_current[0]:.9f}, {gain_params['expsr2dv_biases'][0]:.6f}")
+    print(f"Green: {rgb_QEs[1]:.5f}, {synth_RGB_dark_current[1]:.9f}, {gain_params['expsr2dv_biases'][1]:.6f}")
+    print(f" Blue: {rgb_QEs[2]:.5f}, {synth_RGB_dark_current[2]:.9f}, {gain_params['expsr2dv_biases'][2]:.6f}")
+    
+    #### Do linear regression ####
+    slopes, intercepts, r_squareds = [], [], []
+    for ch_idx in range(num_ch):
+        X = np.vstack([synth_area_RGB_means[:, ch_idx], synth_RGB_dark_signals[:, ch_idx]]).T
+        # X = np.vstack([synth_area_RGB_means[:, ch_idx], synth_RGB_dark_signals[:, ch_idx], np.ones(len(synth_area_RGB_means))]).T
+        Y = real_area_RGB_means[:, ch_idx]
+        
+        reg = LinearRegression().fit(X, Y)
+        # reg = np.linalg.lstsq(X, Y)
+        
+        slopes.append(reg.coef_)
+        intercepts.append(reg.intercept_)
+        # r_squareds.append(reg.score(X, Y))
+        # slopes.append(reg[0][0:2])
+        # intercepts.append(reg[0][2])
+    
+    #### viz check ####
+    if (round_idx == num_rounds - 1): # last round
+        for ch_idx in range(num_ch):
+            
+            plt.figure(dpi=200)
+            
+            plt.plot(real_area_RGB_means[:, ch_idx], label="real")
+            
+            ## before calibration
+            plt.plot(synth_area_RGB_means[:, ch_idx], label="synth")
+            
+            ## after calibration
+            # plt.plot(
+            #     slopes[ch_idx][0] * synth_area_RGB_means[:, ch_idx] + slopes[ch_idx][1] * synth_RGB_dark_signals[:, ch_idx] + intercepts[ch_idx],
+            #     label="synth"
+            # )
+            
+            # plt.plot(
+            #     np.arange(1, num_area + 1),
+            #     QEs[ch_idx] * slope * synth_area_RGB_means[ch_idx, :] + intercept
+            # )
+
+            plt.legend()
+            plt.xlabel("block ID", fontsize=14)
+            plt.ylabel("mean digital value", fontsize=14)
+            plt.yticks(fontsize=14)
+            plt.xticks([])
+            # plt.ylim([0., 1.2])
+            plt.title(f'{color_chs[ch_idx]}', fontsize=14)
+            plt.show()
+    
+    
+    
+    ## iterate parameters
+    for ch_idx in range(num_ch):
+        rgb_QEs[ch_idx] *= slopes[ch_idx][0]
+        synth_RGB_dark_current[ch_idx] *= slopes[ch_idx][1]
+        gain_params['expsr2dv_biases'][ch_idx] = slopes[ch_idx][0] * gain_params['expsr2dv_biases'][ch_idx] + intercepts[ch_idx]
+
+
+########################### old version #################    
+"""
+synth_RGB_dark_current = np.array([1.0, 1.0, 1.0], dtype=float) # Round 0
+# synth_RGB_dark_current = np.array([0.000177714, 0.000265568, 0.000650614], dtype=float) # Round 1
+# synth_RGB_dark_current = np.array([0.000139634, 0.00031609, 0.000671544], dtype=float) # Round 2
+# synth_RGB_dark_current = np.array([0.000166311, 0.000341295, 0.000680946], dtype=float) # Round 3
+
+png_paths = glob.glob(os.path.join(real_dir, "*.png"))
+png_names = []
+for png_path in png_paths:
+    png_names.append(png_path.split(os.sep)[-1])
+
+png_names.sort()
 real_area_RGB_means = []
 synth_area_RGB_means = []
 synth_RGB_dark_noises = []
-for png_name in png_names:
-# for png_name in png_names[:5]: # test
+# for png_name in png_names:
+for png_name in png_names[:5]: # test
     
     aprtr_num, ISO, expsr_time = png_name[:-4].split('_')[1::2] # [1/10], [dB], [ms]
     
@@ -107,10 +342,13 @@ RMSE = np.sqrt(np.mean((synth_area_RGB_means + synth_RGB_dark_noises - real_area
 
 slopes, intercepts, r_squareds = [], [], []
 for ch_idx in range(num_ch):
-    X = np.vstack([synth_area_RGB_means[:, ch_idx], synth_RGB_dark_noises[:, ch_idx]]).T
+    X = np.vstack([synth_area_RGB_means[:, ch_idx], synth_RGB_dark_noises[:, ch_idx], np.ones(len(synth_area_RGB_means))]).T
+    # X = np.vstack([synth_area_RGB_means[:, ch_idx], np.ones(len(synth_area_RGB_means))]).T
     Y = real_area_RGB_means[:, ch_idx]
+    foo = np.linalg.lstsq(X, Y)
+    assert False
     
-    reg = LinearRegression().fit(X, Y)
+    reg = LinearRegression().fit(X.tolist(), Y.tolist())
     
     slopes.append(reg.coef_)
     intercepts.append(reg.intercept_)
@@ -120,6 +358,7 @@ for ch_idx in range(num_ch):
 #     synth_area_weighted_RGB_means, real_area_RGB_means_flat
 # )
 # r_squared *= r_squared    
+"""
 
 """
 #### check
