@@ -130,7 +130,7 @@ img_dir_dict["synth"] = "../Data/Synth/BLUR_PNG/"
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
 
 ## switches
-viz = 0
+viz = 1
 
 
 #### import phys_cam model from MyDiffRecMC repo ####
@@ -188,202 +188,218 @@ phys_cam.artifact_switches = {
 }
 
 ### initial values of parameters for calibration 
-gain_params['defocus_gain'] = 1.0
+# gain_params['defocus_gain'] = 1.0
+# num_rounds = 4
 
-phys_cam.SetModelParameters(sensor_width, pixel_size, max_scene_light, rgb_QEs, gain_params, noise_params)
+## after calibration
+gain_params['defocus_gain'] = 0.8
+num_rounds = 1
 
-real_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
-synth_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
+for round_idx in range(num_rounds):
 
-# for cond in ["synth", "real"]:
-for cond in ["synth"]: # debug
-# for cond in ["real"]: # debug
-
-    img_dir = img_dir_dict[cond]
+    phys_cam.SetModelParameters(sensor_width, pixel_size, max_scene_light, rgb_QEs, gain_params, noise_params)
     
-    #### calibrate pixel to actual length mapping
-    if (cond == "real"):
-        pntAs = [[0, 0], [320, 927], [703, 827], [828, 805], [938, 762]] # [px]
-        pntBs = [[np.inf, np.inf], [1732, 940], [1365, 828], [1212, 808], [1123, 763]] # [px]
+    real_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
+    synth_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
     
-    elif (cond == "synth"):
-        ROI_x = [[10, 2038], [433, 1610], [725, 1320], [863, 1203], [948, 1110]] # [px]
-        ROI_y = [[10, 1526], [10, 1526], [368, 1165], [525, 1010], [652, 884]] # [px]
-        pntAs = [[0, 0], [427, 0], [719, 0], [837, 0], [934, 0]] # [px]
-        pntBs = [[np.inf, np.inf], [1616, 0], [1326, 0], [1209, 0], [1116, 0]] # [px]
+    # for cond in ["synth", "real"]:
+    for cond in ["synth"]: # debug
+    # for cond in ["real"]: # debug
+    
+        img_dir = img_dir_dict[cond]
         
-    px_to_lengths = np.linalg.norm(np.array(pntBs) - np.array(pntAs), ord=2, axis=1)
-    px_to_lengths = card_w / px_to_lengths # [mm/px]
-    
-    ## get the value for d = 150 mm by linear extrapolation: y = a * x + b
-    #plt.plot(depths[1:], px_to_lengths[1:]) # check
-    a, b, r_value, _, _ = scipy.stats.linregress(depths[1:], px_to_lengths[1:])
-    # print(f'linear regress. R^2: {r_value**2:.4f}')
-    px_to_lengths[0] = a * depths[0] + b
-    del a, b, r_value
-    
-    #### calibrate defocus blur
-    for focus_dist_idx in range(len(focus_dists)):
-    # for focus_dist_idx in [0]: # debug
+        #### calibrate pixel to actual length mapping
+        if (cond == "real"):
+            pntAs = [[0, 0], [320, 927], [703, 827], [828, 805], [938, 762]] # [px]
+            pntBs = [[np.inf, np.inf], [1732, 940], [1365, 828], [1212, 808], [1123, 763]] # [px]
         
-        focus_dist = focus_dists[focus_dist_idx]
-        # print(f"{cond} defocus diameters of U = {focus_dist} mm: [mm]")
-        if (viz):
-            plt.figure(dpi=fig_dpi)
+        elif (cond == "synth"):
+            ROI_x = [[10, 2038], [433, 1610], [725, 1320], [863, 1203], [948, 1110]] # [px]
+            ROI_y = [[10, 1526], [10, 1526], [368, 1165], [525, 1010], [652, 884]] # [px]
+            pntAs = [[0, 0], [427, 0], [719, 0], [837, 0], [934, 0]] # [px]
+            pntBs = [[np.inf, np.inf], [1616, 0], [1326, 0], [1209, 0], [1116, 0]] # [px]
+            
+        px_to_lengths = np.linalg.norm(np.array(pntBs) - np.array(pntAs), ord=2, axis=1)
+        px_to_lengths = card_w / px_to_lengths # [mm/px]
         
-        for depth_idx in range(len(depths)):
-        # for depth_idx in [2]: # debug
+        ## get the value for d = 150 mm by linear extrapolation: y = a * x + b
+        #plt.plot(depths[1:], px_to_lengths[1:]) # check
+        a, b, r_value, _, _ = scipy.stats.linregress(depths[1:], px_to_lengths[1:])
+        # print(f'linear regress. R^2: {r_value**2:.4f}')
+        px_to_lengths[0] = a * depths[0] + b
+        del a, b, r_value
+        
+        #### calibrate defocus blur
+        for focus_dist_idx in range(len(focus_dists)):
+        # for focus_dist_idx in [0]: # debug
             
-            depth = depths[depth_idx]
+            focus_dist = focus_dists[focus_dist_idx]
+            # print(f"{cond} defocus diameters of U = {focus_dist} mm: [mm]")
+            if (viz):
+                plt.figure(dpi=fig_dpi)
             
-            # read and convert image to GRAY image
-            if (cond == "real"):
-                img_name = "U_" + str(focus_dist).zfill(4) + "_d_" + str(depth).zfill(4) + "_crop.png"
-                img = cv2.imread(img_dir + img_name, cv2.IMREAD_UNCHANGED)
-                img = img.astype(np.float32) / np.iinfo(img.dtype).max
-                # img = (img / 65535.0).astype(np.float32)
+            for depth_idx in range(len(depths)):
+            # for depth_idx in [2]: # debug
                 
-            elif (cond == "synth"):
-                img_name = "img_d_" + str(depth).zfill(4) + ".png"
-                depth_map_name = "depth_d_" + str(depth).zfill(4) + ".bin"
+                depth = depths[depth_idx]
                 
-                ## read synthetic radiance and depth map
-                radiance = cv2.imread(img_dir_dict["synth"] + img_name, cv2.IMREAD_UNCHANGED)
-                radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
-                radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
-                if (img_h < radiance.shape[0]):
-                    radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
+                # read and convert image to GRAY image
+                if (cond == "real"):
+                    img_name = "U_" + str(focus_dist).zfill(4) + "_d_" + str(depth).zfill(4) + "_crop.png"
+                    img = cv2.imread(img_dir + img_name, cv2.IMREAD_UNCHANGED)
+                    img = img.astype(np.float32) / np.iinfo(img.dtype).max
+                    # img = (img / 65535.0).astype(np.float32)
+                    
+                elif (cond == "synth"):
+                    img_name = "img_d_" + str(depth).zfill(4) + ".png"
+                    depth_map_name = "depth_d_" + str(depth).zfill(4) + ".bin"
+                    
+                    ## read synthetic radiance and depth map
+                    radiance = cv2.imread(img_dir_dict["synth"] + img_name, cv2.IMREAD_UNCHANGED)
+                    radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
+                    radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
+                    if (img_h < radiance.shape[0]):
+                        radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
+                    
+                    depth_map = ReadDepthFromFile(img_dir_dict["synth"] + depth_map_name) # [m]
+                    depth_map = cv2.flip(depth_map, 0)
+                    depth_map[depth_map < near_clip] = 0.
+                    depth_map[depth_map > far_clip] = 0.
+                    if (depth_map_h < depth_map.shape[0]):
+                        depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
+                    
+                    
+                    # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
+                    cam_config = {
+                        "aperture_num": 1.6,
+                        "expsr_time": 0.089472,
+                        "ISO": 100,
+                        "focal_length": 0.005,
+                        "focus_dist": focus_dist / 1000.0, # [m]
+                    }
+                    cam_ctrl_params = [1.6, 0.089472, 100, 0.005, focus_dist]
+                    
+                    sparse_tensor, defocus_D_map = phys_cam.GetSparseTensor(
+                        depth_map,
+                        cam_config,
+                    )
+                    
+                    img = phys_cam(
+                        torch.tensor(radiance).unsqueeze(0).to(device),
+                        [sparse_tensor.to(device)],
+                        torch.tensor([cam_ctrl_params], dtype=torch.float32),
+                        depth_map_h, depth_map_w,
+                    )[0].cpu().numpy()
+                    
+                    # if (img_h < radiance.shape[0]):
+                    #     img = cv2.resize(img, (radiance.shape[1], radiance.shape[0]), interpolation=cv2.INTER_LINEAR)
                 
-                depth_map = ReadDepthFromFile(img_dir_dict["synth"] + depth_map_name) # [m]
-                depth_map = cv2.flip(depth_map, 0)
-                depth_map[depth_map < near_clip] = 0.
-                depth_map[depth_map > far_clip] = 0.
-                if (depth_map_h < depth_map.shape[0]):
-                    depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
+                if (cond == "real"):
+                    img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+                    if (shrink_factor > 1):
+                        img = cv2.resize(img, (img.shape[1] // shrink_factor, img.shape[0] // shrink_factor), interpolation=cv2.INTER_NEAREST)
                 
+                elif (cond == "synth"):
+                    img = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_RGB2GRAY)
+                    img = img[ROI_y[depth_idx][0] // shrink_factor: ROI_y[depth_idx][1] // shrink_factor,
+                              ROI_x[depth_idx][0] // shrink_factor: ROI_x[depth_idx][1] // shrink_factor]
+                    img = cv2.flip(cv2.flip(img, 0), 1)
+    
+                ROI_h, ROI_w = img.shape
+                for row_idx in range(ROI_h):
+                # for row_idx in [1530]: # test
+                    ## normalize x-axis and y-axis to 0 to 1
+                    x_coord = np.arange(ROI_w, dtype=float) * px_to_lengths[depth_idx] * shrink_factor
+                    y_coord = img[row_idx, :]
+                    y_coord = (y_coord - np.min(y_coord)) / (np.max(y_coord) - np.min(y_coord))
+                    
+                    ## align plots to the point around y = 0.5 to x = 0.5
+                    middle_idx = ROI_w - np.argmax(np.flip(y_coord) >= 0.5) - 1
+                    shift = ROI_w // 2 - middle_idx
+                    y_coord = ShiftArray(y_coord, shift)
+                    img[row_idx, :] = y_coord
+                    
+                    # plt.plot(x_coord, y_coord) # check
                 
-                # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
-                cam_config = {
-                    "aperture_num": 1.6,
-                    "expsr_time": 0.089472,
-                    "ISO": 100,
-                    "focal_length": 0.005,
-                    "focus_dist": focus_dist / 1000.0, # [m]
-                }
-                cam_ctrl_params = [1.6, 0.089472, 100, 0.005, focus_dist]
+                y_coord = np.nanmean(img, axis=0)
                 
-                sparse_tensor, defocus_D_map = phys_cam.GetSparseTensor(
-                    depth_map,
-                    cam_config,
-                )
+                middle_idx = ROI_w - np.argmax(np.flip(y_coord) >= 0.5) - 1
+                x_coord -= x_coord[middle_idx]
                 
-                img = phys_cam(
-                    torch.tensor(radiance).unsqueeze(0).to(device),
-                    [sparse_tensor.to(device)],
-                    torch.tensor([cam_ctrl_params], dtype=torch.float32),
-                    depth_map_h, depth_map_w,
-                )[0].cpu().numpy()
+                # shift = ROI_w // 2 - middle_idx
+                # y_coord = ShiftArray(y_coord, shift)
+                # y_coord = (y_coord - np.min(y_coord)) / (np.max(y_coord) - np.min(y_coord))
                 
-                # if (img_h < radiance.shape[0]):
-                #     img = cv2.resize(img, (radiance.shape[1], radiance.shape[0]), interpolation=cv2.INTER_LINEAR)
-            
-            if (cond == "real"):
-                img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                if (shrink_factor > 1):
-                    img = cv2.resize(img, (img.shape[1] // shrink_factor, img.shape[0] // shrink_factor), interpolation=cv2.INTER_NEAREST)
-            
-            elif (cond == "synth"):
-                img = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_RGB2GRAY)
-                img = img[ROI_y[depth_idx][0] // shrink_factor: ROI_y[depth_idx][1] // shrink_factor,
-                          ROI_x[depth_idx][0] // shrink_factor: ROI_x[depth_idx][1] // shrink_factor]
-                img = cv2.flip(cv2.flip(img, 0), 1)
-
-            ROI_h, ROI_w = img.shape
-            for row_idx in range(ROI_h):
-            # for row_idx in [1530]: # test
-                ## normalize x-axis and y-axis to 0 to 1
-                x_coord = np.arange(ROI_w, dtype=float) * px_to_lengths[depth_idx] * shrink_factor
-                y_coord = img[row_idx, :]
+                ## cut signals outside of x-range
+                x_min_idx = np.argmax(x_coord > end_pnts_list[focus_dist_idx][0]) - 1
+                x_max_idx = np.argmin(x_coord < end_pnts_list[focus_dist_idx][1])
+                y_coord = y_coord[x_min_idx : x_max_idx + 1]
+                x_coord = x_coord[x_min_idx : x_max_idx + 1]
+                
+                ## normalize y-axis to 0 to 1 again
                 y_coord = (y_coord - np.min(y_coord)) / (np.max(y_coord) - np.min(y_coord))
                 
-                ## align plots to the point around y = 0.5 to x = 0.5
-                middle_idx = ROI_w - np.argmax(np.flip(y_coord) >= 0.5) - 1
-                shift = ROI_w // 2 - middle_idx
-                y_coord = ShiftArray(y_coord, shift)
-                img[row_idx, :] = y_coord
+                ## Find 90% and 10% positions in [mm]
+                y_90_idx = np.argmax(y_coord <= 0.9)
+                # print(f"{y_coord[y_90_idx]:.4f} , {y_coord[y_90_idx + 1]:.4f}")
+                x_90 = np.interp(0.9, y_coord[y_90_idx-1 : y_90_idx+1], x_coord[y_90_idx-1 : y_90_idx+1]) # [mm]
                 
-                # plt.plot(x_coord, y_coord) # check
+                y_10_idx = np.argmax(y_coord <= 0.1)
+                # print(f"{y_coord[y_10_idx-1]:.4f} , {y_coord[y_10_idx]:.4f}")
+                x_10 = np.interp(0.1, y_coord[y_10_idx-1 : y_10_idx+1], x_coord[y_10_idx-1 : y_10_idx+1]) # [mm]
+                
+                # print(f'{(x_10 - x_90):.4f}')
+                
+                if (cond == "real"):
+                    # real_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90) / px_to_lengths[depth_idx]
+                    real_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90)
+                
+                elif (cond == "synth"):
+                    # synth_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90) / px_to_lengths[depth_idx]
+                    synth_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90)
+                
+                if (viz):
+                    # plt.scatter(x_coord, y_coord,s=10)        
+                    plt.plot(x_coord, y_coord, label=f"d={actual_dists[depth_idx]} mm")
+                
+                # Y, X = FastDFT(y_coord, x_coord)
+                # Y = (Y - np.min(Y)) / (np.max(Y) - np.min(Y))
+                # plt.plot(X, Y, label=f"d={depth} mm")
+                
             
-            y_coord = np.nanmean(img, axis=0)
-            
-            middle_idx = ROI_w - np.argmax(np.flip(y_coord) >= 0.5) - 1
-            x_coord -= x_coord[middle_idx]
-            
-            # shift = ROI_w // 2 - middle_idx
-            # y_coord = ShiftArray(y_coord, shift)
-            # y_coord = (y_coord - np.min(y_coord)) / (np.max(y_coord) - np.min(y_coord))
-            
-            ## cut signals outside of x-range
-            x_min_idx = np.argmax(x_coord > end_pnts_list[focus_dist_idx][0]) - 1
-            x_max_idx = np.argmin(x_coord < end_pnts_list[focus_dist_idx][1])
-            y_coord = y_coord[x_min_idx : x_max_idx + 1]
-            x_coord = x_coord[x_min_idx : x_max_idx + 1]
-            
-            ## normalize y-axis to 0 to 1 again
-            y_coord = (y_coord - np.min(y_coord)) / (np.max(y_coord) - np.min(y_coord))
-            
-            ## Find 90% and 10% positions in [mm]
-            y_90_idx = np.argmax(y_coord <= 0.9)
-            # print(f"{y_coord[y_90_idx]:.4f} , {y_coord[y_90_idx + 1]:.4f}")
-            x_90 = np.interp(0.9, y_coord[y_90_idx-1 : y_90_idx+1], x_coord[y_90_idx-1 : y_90_idx+1]) # [mm]
-            
-            y_10_idx = np.argmax(y_coord <= 0.1)
-            # print(f"{y_coord[y_10_idx-1]:.4f} , {y_coord[y_10_idx]:.4f}")
-            x_10 = np.interp(0.1, y_coord[y_10_idx-1 : y_10_idx+1], x_coord[y_10_idx-1 : y_10_idx+1]) # [mm]
-            
-            # print(f'{(x_10 - x_90):.4f}')
-            
-            if (cond == "real"):
-                # real_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90) / px_to_lengths[depth_idx]
-                real_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90)
-            
-            elif (cond == "synth"):
-                # synth_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90) / px_to_lengths[depth_idx]
-                synth_defocus_D[depth_idx, focus_dist_idx] = (x_10 - x_90)
-            
+            #### viz ####
             if (viz):
-                # plt.scatter(x_coord, y_coord,s=10)        
-                plt.plot(x_coord, y_coord, label=f"d={actual_dists[depth_idx]} mm")
-            
-            # Y, X = FastDFT(y_coord, x_coord)
-            # Y = (Y - np.min(Y)) / (np.max(Y) - np.min(Y))
-            # plt.plot(X, Y, label=f"d={depth} mm")
-            
-        
-        #### viz ####
-        if (viz):
-            plt.xlim(end_pnts_list[focus_dist_idx])
-            # plt.xlim([-6, 6])
-            plt.title(f'{cond}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
-            
-            plt.xlabel('aligned pixel position [mm]', fontsize=fig_font_size)
-            plt.ylabel('relative intensity', fontsize=fig_font_size)
-            plt.yticks(fontsize=fig_font_size)
-            plt.xticks(fontsize=fig_font_size)
-            
-            # plt.xlabel('spacial frequency [cycle/mm]')
-            # plt.ylabel('magnitude')
-            
-            plt.legend(fontsize=fig_font_size-2)
-            plt.show()
-
-# real_defocus_D = np.array([
-#     [0.245742, 0.860095, 1.22871, 1.22871, 1.47445],
-#     [1.9121, 0.637367, 0.95605, 0.95605, 0.95605],
-#     [8.83685, 3.39879, 1.35952, 1.35952, 1.35952],
-#     [15.2339, 5.8592, 2.34368, 2.34368, 2.34368],
-#     [31.6212, 14.5944, 4.86479, 4.86479, 4.86479],
-# ], dtype=float)
+                plt.xlim(end_pnts_list[focus_dist_idx])
+                # plt.xlim([-6, 6])
+                plt.title(f'{cond}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
+                
+                plt.xlabel('aligned pixel position [mm]', fontsize=fig_font_size)
+                plt.ylabel('relative intensity', fontsize=fig_font_size)
+                plt.yticks(fontsize=fig_font_size)
+                plt.xticks(fontsize=fig_font_size)
+                
+                # plt.xlabel('spacial frequency [cycle/mm]')
+                # plt.ylabel('magnitude')
+                
+                plt.legend(fontsize=fig_font_size-2)
+                plt.show()
+    
+    real_defocus_D = np.array([
+        [0.245742, 0.860095, 1.22871, 1.22871, 1.47445],
+        [1.9121, 0.637367, 0.95605, 0.95605, 0.95605],
+        [8.83685, 3.39879, 1.35952, 1.35952, 1.35952],
+        [15.2339, 5.8592, 2.34368, 2.34368, 2.34368],
+        [31.6212, 14.5944, 4.86479, 4.86479, 4.86479],
+    ], dtype=float)
+    
+    synth_defocus_D = synth_defocus_D[~np.eye(synth_defocus_D.shape[0], dtype=bool)].reshape(-1)
+    real_defocus_D = real_defocus_D[~np.eye(real_defocus_D.shape[0], dtype=bool)].reshape(-1)
+    RMSE = np.sqrt(np.mean(synth_defocus_D - real_defocus_D)**2)
+    print(f"Round {round_idx}, RMSE: {RMSE:.6f}")
+    print(f"defocus_gain: {gain_params['defocus_gain']:.6f}")
+    print()
+    new_defocus_gain = np.mean(real_defocus_D / synth_defocus_D)
+    gain_params['defocus_gain'] *= new_defocus_gain
 
 ####### old version ########
 """
@@ -533,11 +549,8 @@ for cond in ["synth", "real"]:
             plt.legend(fontsize=fig_font_size-2)
             plt.show()
 
-"""
-
-
 #### linear regression ####
-"""
+
 ## Consider all focus distances
 # slope, intercept, r_squared, _, _ = scipy.stats.linregress(
 #     synth_defocus_D.reshape(-1), real_defocus_D.reshape(-1)
