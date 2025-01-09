@@ -123,13 +123,14 @@ depth_map_h = 1536 // 2
 depth_map_w = 2048 // 2
 
 #### arguments ####
-viz = True
 img_dir_dict = {}
 img_dir_dict["real"] = "../Data/Real/BLUR_PNG/"
 # img_dir_dict["synth"] = "../Data/Synth/BLUR_PNG/Round3/"
 img_dir_dict["synth"] = "../Data/Synth/BLUR_PNG/"
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
 
+## switches
+viz = 0
 
 
 #### import phys_cam model from MyDiffRecMC repo ####
@@ -137,8 +138,6 @@ spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
 my_modules = importlib.util.module_from_spec(spec)
 sys.modules["module.name"] = my_modules
 spec.loader.exec_module(my_modules)
-
-
 
 phys_cam = my_modules.PhysDiffCamera(img_h, img_w, 1234, 'cuda')
 
@@ -159,7 +158,7 @@ gain_params = {
     'expsr2dv_biases': [0.033242, 0.049619, 0.096618],
     'expsr2dv_gamma': 0.,
     'expsr2dv_crf_type': 'linear',
-    'max_CoC': 15,
+    'max_CoC': 21,
 }
 
 noise_params = {
@@ -377,6 +376,14 @@ for cond in ["synth"]: # debug
             
             plt.legend(fontsize=fig_font_size-2)
             plt.show()
+
+# real_defocus_D = np.array([
+#     [0.245742, 0.860095, 1.22871, 1.22871, 1.47445],
+#     [1.9121, 0.637367, 0.95605, 0.95605, 0.95605],
+#     [8.83685, 3.39879, 1.35952, 1.35952, 1.35952],
+#     [15.2339, 5.8592, 2.34368, 2.34368, 2.34368],
+#     [31.6212, 14.5944, 4.86479, 4.86479, 4.86479],
+# ], dtype=float)
 
 ####### old version ########
 """
