@@ -203,8 +203,8 @@ for round_idx in range(num_rounds):
     synth_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
     
     # for cond in ["synth", "real"]:
-    for cond in ["synth"]: # debug
-    # for cond in ["real"]: # debug
+    # for cond in ["synth"]: # debug
+    for cond in ["real"]: # debug
     
         img_dir = img_dir_dict[cond]
         
@@ -400,6 +400,8 @@ for round_idx in range(num_rounds):
     print()
     new_defocus_gain = np.mean(real_defocus_D / synth_defocus_D)
     gain_params['defocus_gain'] *= new_defocus_gain
+
+
 
 ####### old version ########
 """
