@@ -25,7 +25,7 @@ num_ch = len(color_chs)
 real_area_px_mapping = np.loadtxt("./noise_index_mask.txt", dtype=int, delimiter=',')
 # QEs = [0.4453, 0.5621, 0.4713]
 saturation_thres = 0.98
-expsr2dv_biases = np.array([0.036228, 0.055865, 0.111530])
+expsr2dv_biases = np.array([0.033242, 0.049619, 0.096618])
 # expsr2dv_biases = np.array([0., 0., 0.])
 # expsr2dv_biases *= 65535.0
 # saturation_thres *= 65535.0
@@ -126,12 +126,7 @@ plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
 plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
 plt.xticks(fontsize=fontsize)
 plt.yticks(fontsize=fontsize)
-plt.yaxis.offsetText.set_fontsize(fontsize)
-plt.show()
-
-
-
-
+# plt.yaxis.offsetText.set_fontsize(fontsize)
 plt.show()
 
 

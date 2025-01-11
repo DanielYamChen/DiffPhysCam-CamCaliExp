@@ -36,7 +36,7 @@ img_h = 1536
 #### arguments ####
 real_dir = "../Data/Real/EXPSR_PNG/"
 synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
-radiance_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_radiance.png" # synthetic radiance path
+radiance_path = "../Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
 cam_configs_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
 

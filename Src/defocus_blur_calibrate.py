@@ -251,7 +251,7 @@ for round_idx in range(num_rounds):
                     # img = (img / 65535.0).astype(np.float32)
                     
                 elif (cond == "synth"):
-                    img_name = "img_d_" + str(depth).zfill(4) + ".png"
+                    img_name = "radiance_d_" + str(depth).zfill(4) + ".png"
                     depth_map_name = "depth_d_" + str(depth).zfill(4) + ".bin"
                     
                     ## read synthetic radiance and depth map
@@ -277,7 +277,11 @@ for round_idx in range(num_rounds):
                         "focal_length": 0.005,
                         "focus_dist": focus_dist / 1000.0, # [m]
                     }
-                    cam_ctrl_params = [1.6, 0.089472, 100, 0.005, focus_dist]
+                    cam_ctrl_params = [
+                        cam_config["aperture_num"], cam_config["expsr_time"],
+                        cam_config["ISO"], cam_config["focal_length"],
+                        cam_config["focus_dist"]
+                    ]
                     
                     sparse_tensor, defocus_D_map = phys_cam.GetSparseTensor(
                         depth_map,
