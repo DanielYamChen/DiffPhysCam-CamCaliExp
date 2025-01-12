@@ -133,7 +133,6 @@ if (cond == "expsr"):
     with open(expsr_cam_configs_path) as json_file:
         cam_configs_dict = json.load(json_file)
 
-
     radiance_name = "radiance_expsr_after.png"
     depth_map_name = "depth_expsr_after.bin"
     
@@ -207,14 +206,14 @@ if (cond == "expsr"):
         
         
 elif (cond == "defocus"):
-    # for focus_dist_idx in range(len(focus_dists)):
-    for focus_dist_idx in [0]: # debug
+    for focus_dist_idx in range(len(focus_dists)):
+    # for focus_dist_idx in [0]: # debug
         
         focus_dist = focus_dists[focus_dist_idx]
         # print(f"{cond} defocus diameters of U = {focus_dist} mm: [mm]")
         
-        # for depth_idx in range(len(depths)):
-        for depth_idx in [2]: # debug
+        for depth_idx in range(len(depths)):
+        # for depth_idx in [2]: # debug
             
             depth = depths[depth_idx]
             
@@ -269,7 +268,7 @@ elif (cond == "defocus"):
             ## save output image
             focus_dist_str = str(focus_dist).zfill(4)
             depth_str = str(depth).zfill(4)
-            img_name = f"U_{focus_dist_str}_d_depth_str.png"
+            img_name = f"U_{focus_dist_str}_d_{depth_str}.png"
             assert(cv2.imwrite(
                 radiance_dir + img_name,
                 cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
