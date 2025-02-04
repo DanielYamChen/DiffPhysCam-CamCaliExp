@@ -36,15 +36,16 @@ def ReadDepthFromFile(file_path):
         
         # Reshape the data to match the image dimensions
         depth_map = depth_map.reshape((height, width))
+        depth_map = cv2.flip(depth_map, 0)
         
         return depth_map
 
 
 #### arguments ####
-bin_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/depth_cam/BIN/"
-fig_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/depth_cam/FIG/"
+bin_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/DepthCam/BIN/"
+fig_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/DepthCam/FIG/"
 near_clip = 1e-6 # [m]
-far_clip = 100 # [m]
+far_clip = 1e5 # [m]
 
 bin_paths = glob.glob(bin_dir + "/**/*.bin", recursive=True)
 bin_paths.sort()
@@ -57,7 +58,7 @@ for bin_path in bin_paths:
 # for bin_path in [bin_paths[7]]: # debug
     img_name = bin_path.split(os.sep)[-1][:-4]
     depth_map = ReadDepthFromFile(bin_path) # [m]
-    depth_map = cv2.flip(depth_map, 0)
+    
     depth_map[depth_map < near_clip] = np.nan
     depth_map[depth_map > far_clip] = np.nan
     

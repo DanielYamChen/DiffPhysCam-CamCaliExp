@@ -32,34 +32,66 @@ def ReadImageFromFile(file_path):
         
         # Reshape the data to match the image dimensions
         image = image_data.reshape((height, width, num_ch))
+        image = cv2.flip(image, 0)
         
         return image
 
 
-#### arguments ####
-bin_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/phys_cam/BIN/"
-png_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/PHYS_CAM_CALIBRATE/phys_cam/PNG/"
 
-bin_paths = glob.glob(bin_dir + "/**/*.bin", recursive=True)
-bin_paths.sort()
+def ReadDepthFromFile(file_path):
+    with open(file_path, 'rb') as file:
+        # Read width, height, number of channels, and bit depth (each as uint16)
+        width = int.from_bytes(file.read(2), byteorder='little')
+        height = int.from_bytes(file.read(2), byteorder='little')
+        num_chs = int.from_bytes(file.read(2), byteorder='little')
+        bit_depth = int.from_bytes(file.read(2), byteorder='little')
+        
+        if (num_chs != 1):
+            raise ValueError(f"Expected 1 channel, but got {num_chs}")
+        
+        # Calculate the total number of pixels
+        total_pixels = width * height * num_chs
+        
+        # Read the map data
+        depth_map = np.frombuffer(file.read(total_pixels * 4), dtype=np.float32)
+        
+        # Reshape the data to match the image dimensions
+        depth_map = depth_map.reshape((height, width))
+        depth_map = cv2.flip(depth_map, 0)
+        
+        return depth_map
+
+#### arguments ####
+src_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/BIN/"
+dst_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/PNG/"
+src_depth_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/DepthCam/BIN/"
+use_ROI = True
+far_clip = 1e5 # [m]
+
+src_img_paths = glob.glob(src_img_dir + "/**/*.bin", recursive=True)
+src_img_paths.sort()
 
 # for bin_path in bin_paths:
 #     print(bin_path)
 
 
-for bin_path in bin_paths:
+for src_img_path in src_img_paths:
 # for bin_path in [bin_paths[8]]: # test
-    img_name = bin_path.split(os.sep)[-1][:-4]
-    img = ReadImageFromFile(bin_path)
+    img_name = src_img_path.split(os.sep)[-1][:-4]
+    src_depth_path = os.path.join(src_depth_dir, img_name + ".bin")
+    
+    img = ReadImageFromFile(src_img_path)
     img = cv2.cvtColor(img, cv2.COLOR_RGBA2BGRA)
-    img = cv2.flip(img, 0)
     
-    png_path = bin_path.replace(bin_dir, png_dir)
-    png_path = png_path[:-4] + ".png"
-    if not os.path.exists(os.path.dirname(png_path)):
-        os.makedirs(os.path.dirname(png_path))
+    depth = ReadDepthFromFile(src_depth_path)
     
-    cv2.imwrite(png_path, img)
+    img[depth > far_clip, 0:4] = 0
+    
+    dst_img_path = os.path.join(dst_img_dir, img_name + ".png")
+    if not os.path.exists(os.path.dirname(dst_img_path)):
+        os.makedirs(os.path.dirname(dst_img_path))
+    
+    cv2.imwrite(dst_img_path, img)
 
 
 ## test and viz
