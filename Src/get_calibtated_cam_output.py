@@ -55,7 +55,7 @@ def ReadDepthFromFile(file_path):
 # depths = [150, 300, 600, 1000, 1500, 2000] # [mm]
 
 device ="cuda"
-fig_dpi = 200
+fig_dpi = 120
 # shrink_factor = 1
 
 #### arguments ####
@@ -63,7 +63,7 @@ fig_dpi = 200
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
 phys_cam_model_params_path = "../../MyDiffRecMC/sim_cam_model_params.json"
 ## switches
-viz = 0
+
 
 # cond = "expsr_cali"
 # cond = "defocus_cali"
@@ -109,6 +109,8 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
     save_imgs = 1
     save_defocus_tensor = 1
     save_configs_json = 1
+    
+    viz = 0
 
 elif (cond in ["sim_experiment"]):
     
@@ -117,17 +119,16 @@ elif (cond in ["sim_experiment"]):
     depth_map_h = 768
     depth_map_w = 1024
 
-    max_scene_light = 10000 * 0.10 / np.sum(np.array([0.825, 0., 0.825])**2) # [lux = lumen/m^2]
+    max_scene_light = 20000 * 0.10 / np.sum(np.array([0.825, 0., 0.825])**2) # [lux = lumen/m^2]
     
     radiance_dir = "../Data/Synth/SimExperiment/Radiance/"
     depth_dir = "../Data/Synth/SimExperiment/Depth/"
     dst_img_dir = "../Data/Synth/SimExperiment/Img/"
     
-    ## procedure options
-    generate_img = 1
-
     ## saving switches
-    save_imgs = 1
+    save_imgs = 0
+    
+    viz = 1
 
 #### import phys_cam model from MyDiffRecMC repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
@@ -239,7 +240,7 @@ if (cond == "expsr_cali"):
         ## save output image
         aptr_num_str = str(int(cam_config["aperture_num"] * 10)).zfill(3)
         expsr_time_str = str(int(cam_config["expsr_time"] * 1000)).zfill(4)
-        img_name = f"N_{aptr_num_str}_ISO_{ISO_str}_t_{expsr_time_str}.png"
+        img_name = f"N_{aptr_num_str}_ISO_{ISO_dB_str}_t_{expsr_time_str}.png"
         assert(cv2.imwrite(
             radiance_dir + img_name,
             cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
@@ -558,40 +559,32 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
 
 if (cond == "sim_experiment"):
 
-    expsr_cam_configs_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
+    radiance_paths = glob.glob(os.path.join(radiance_dir, "*.png"))
+    radiance_paths.sort(key=lambda x: int(x.split('_')[-1][:-4]))
 
-    with open(expsr_cam_configs_path) as json_file:
-        cam_configs_dict = json.load(json_file)
-
-    radiance_name = "radiance_expsr_after.png"
-    depth_map_name = "depth_expsr_after.bin"
-    
-    ## read synthetic radiance and depth map
-    radiance = cv2.imread(radiance_dir + radiance_name, cv2.IMREAD_UNCHANGED)
-    radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
-    radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
-    if (img_h < radiance.shape[0]):
-        radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
-    
-    depth_map = ReadDepthFromFile(radiance_dir + depth_map_name) # [m]
-    
-    depth_map[depth_map < near_clip] = 0.
-    depth_map[depth_map > far_clip] = 0.
-    if (depth_map_h < depth_map.shape[0]):
-        depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
-    
+    # for radiance_path in radiance_paths:
+    for radiance_path in [radiance_paths[185]]: # debug
+        img_name = ('_').join(radiance_path.split(os.sep)[-1].split('_')[1:])
         
-    for cam_config_idx in range(cam_configs_dict["length"]):
-    # for cam_config_idx in range(5): # debug
+        ## read synthetic radiance and depth map
+        radiance = cv2.imread(radiance_dir + "radiance_" + img_name, cv2.IMREAD_UNCHANGED)
+        assert (radiance is not None), f"failed to save to {radiance_dir + 'radiance_' + img_name}"
+        radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
+        radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
+        if (img_h < radiance.shape[0]):
+            radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
         
-        cam_config = {"focal_length": 0.005, "focus_dist": 1.000}
-        cam_config["aperture_num"] = cam_configs_dict[str(cam_config_idx)]['N']
-        cam_config["expsr_time"] = cam_configs_dict[str(cam_config_idx)]['expsr_time'] / 1000.0
-        ISO_dB_str = str(cam_configs_dict[str(cam_config_idx)]['ISO']).zfill(2)
+        depth_map = ReadDepthFromFile(depth_dir + "depth_" + img_name[:-4] + ".bin") # [m]
         
-        ### debug
-        # ISO_dB_str = "06"
-        # cam_config = {"aperture_num": 4.0, "expsr_time": 0.256, "focal_length": 0.005, "focus_dist": 1.000}
+        depth_map[depth_map < near_clip] = 0.
+        depth_map[depth_map > far_clip] = 0.
+        depth_map /= 24.0
+        if (depth_map_h < depth_map.shape[0]):
+            depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
+        
+        # at Frame 185, focus_dist: 0.5 m to 2.0 m, taking 60 frames
+        # at Frame 185, focus_dist: 2.0 m to 0.5 m, taking 60 frames
+        cam_config = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dist": 0.5}
         # ISO_dB_str = "39"
         # cam_config = {"aperture_num": 4.0, "expsr_time": 0.008, "focal_length": 0.005, "focus_dist": 1.000}
         # ISO_dB_str = "00"
@@ -600,36 +593,42 @@ if (cond == "sim_experiment"):
         # cam_config = {"aperture_num": 4.0, "expsr_time": 0.256, "focal_length": 0.005, "focus_dist": 1.000}
         # ISO_dB_str = "00"
         # cam_config = {"aperture_num": 4.0, "expsr_time": 0.128, "focal_length": 0.005, "focus_dist": 1.000}
-        
-        
-        cam_config["ISO"] = np.power(10, (int(ISO_dB_str) / 20.0)) * 100.0
-        
+            
         # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
-        cam_ctrl_params = [
-            cam_config["aperture_num"], cam_config["expsr_time"],
-            cam_config["ISO"], cam_config["focal_length"],
-            cam_config["focus_dist"]
-        ]
+        cam_ctrl_params = []
+        for key in ["aperture_num", "expsr_time", "ISO", "focal_length", "focus_dist"]:
+            cam_ctrl_params.append(cam_config[key])
         
-        sparse_tensor, defocus_D_map = phys_cam.GetSparseTensor(
-            depth_map,
-            cam_config,
-        )
+        defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(depth_map, cam_config)
+        # defocus_D_map = defocus_D_map.astype(float) / gain_params["max_CoC"]
+        # defocus_D_map = cv2.resize(defocus_D_map, (img_w, img_h), cv2.INTER_LINEAR)
         
         img = phys_cam(
             torch.tensor(radiance).unsqueeze(0).to(device),
-            [sparse_tensor.to(device)],
+            [defocus_tensor.to(device)],
             torch.tensor([cam_ctrl_params], dtype=torch.float32),
             depth_map_h, depth_map_w,
         )[0].detach().cpu().numpy()
         
-        img = np.round(img * 65535.0).astype(np.uint16)
+        if (viz):
+            plt.figure(dpi=fig_dpi)
+            plt.imshow(img)
+            plt.tight_layout()
+            plt.axis("off")
+            plt.show()
+            
+            plt.figure(dpi=fig_dpi)
+            plt.imshow(defocus_D_map, cmap='plasma')
+            plt.tight_layout()
+            plt.axis("off")
+            plt.colorbar(orientation='horizontal', pad=0.01, shrink=0.70)
+            plt.show()
         
         ## save output image
-        aptr_num_str = str(int(cam_config["aperture_num"] * 10)).zfill(3)
-        expsr_time_str = str(int(cam_config["expsr_time"] * 1000)).zfill(4)
-        img_name = f"N_{aptr_num_str}_ISO_{ISO_str}_t_{expsr_time_str}.png"
-        assert(cv2.imwrite(
-            radiance_dir + img_name,
-            cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
-        )), f"failed to save to {radiance_dir + img_name}"    
+        if (save_imgs):
+            img = np.round(img * 65535.0).astype(np.uint16)
+            assert(cv2.imwrite(
+                radiance_dir + img_name,
+                cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+            )), f"failed to save to {radiance_dir + img_name}"
+    
