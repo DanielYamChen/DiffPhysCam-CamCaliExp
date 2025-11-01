@@ -16,7 +16,7 @@ from math import pi
 from scipy.signal import medfilt
 
 #### Arguments ####
-# cond = "real"
+# conds = ["real"]
 conds = ["synth"]
 # conds = ["real", "synth"]
 
@@ -24,22 +24,23 @@ if ("real" in conds):
 	photo_dir = "../Data/Real/MOTION_PNG/"
 
 if ("synth" in conds):
-	img_base_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/MotionBlurCali/phys_cam/"
-	phase_base_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/MotionBlurCali/viz_cam/"
-	dst_img_dir = "../Data/Synth/MOTION_PNG/"
+	img_base_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/MotionBlurCali/phys_cam/Iter1/"
+# 	phase_base_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/MotionBlurCali/viz_cam/"
+# 	dst_img_dir = "../Data/Synth/MOTION_PNG/"
+# 	dst_img_dir = "../Data/Synth/MOTION_PNG_DIFF/"
 	
 #### Static parameters ####
 ## Image Coordinates: +X: Right, +Y: Down
 if ("real" in conds):
-	real_disk_center = [1028, 770] # [px], (x, y)
-	real_disk_radius_px = 816 # [px], disk radius
+	real_disk_center = [1022, 766] # [px], (x, y)
+	real_disk_radius_px = 803 # [px], disk radius
 	angle_exclude_range = [-150, -30] # [deg]
 
 if ("synth" in conds):
 	synth_disk_center = [1024, 768] # [px], (x, y)
 	synth_disk_radius_px = 810 # [px], disk radius
 	angle_exclude_range = [0, 0] # [deg]
-	img_idx_range = [20, 220]
+# 	img_idx_range = [20, 220]
 
 disk_radius_mm = 150 # [mm], disk radius
 # px_scale = disk_radius_mm / disk_radius_px # [mm/px], pixel scale
@@ -48,11 +49,12 @@ disk_radius_mm = 150 # [mm], disk radius
 # portion = 0.8
 portion = 0.5
 # pad = 1650 # for portion = 0.8
-pad = 1900 # for portion = 0.5
+front_pad = 1600 # for portion = 0.5
+back_pad = 9000 + 1600
 
 disk_radius_ROI = [2.0/3 * portion, 2.0/3] # [1/1]
 angle_div_precision = 100 # 0.01 deg
-fig_dpi = 200
+fig_dpi = 400
 
 
 #####################################
@@ -87,6 +89,7 @@ def mean_filter_manual(signal, window_size):
         
     return filtered_signal
 
+
 def FirstFallCrossingIdx(y, level=0.5):
     """
     Return the fractional index (float) where y first crosses `level` on a falling edge.
@@ -105,6 +108,7 @@ def FirstFallCrossingIdx(y, level=0.5):
     t = (y0 - level) / (y0 - y1) if (y0 != y1) else 0.0
     return i + np.clip(t, 0.0, 1.0)
 
+
 def ShiftToIndex(y, frac_shift, fill_value=np.nan):
     """
     Shift a 1D array by a (possibly fractional) number of samples, positive = right.
@@ -121,6 +125,7 @@ def ShiftToIndex(y, frac_shift, fill_value=np.nan):
     w  = x_src[valid] - x0
     out[valid] = (1 - w) * y[x0] + w * y[x1]
     return out
+
 
 def AlignSignals(signals, target_x=12500, level=0.5, dx=1.0):
     """
@@ -171,10 +176,13 @@ def AlignFirstFall(y, cond, target_x=12500, level=0.5, high=0.9, dx=1.0, fill_va
     y = np.asarray(y, dtype=float)
 	
 	# 0) Make the signal starting from a high level
-    
-    # filtered_y = medfilt(y, kernel_size=5)
-    filtered_y = mean_filter_manual(y, 5)
-    head_shift = np.argmax(filtered_y > high)
+    if (cond == "synth"):
+	    # filtered_y = medfilt(y, kernel_size=5)
+	    filtered_y = mean_filter_manual(y, 5)
+	    head_shift = np.argmax(filtered_y > high)
+	
+    elif (cond == "real"):
+        head_shift = np.argmax(y > high)
 	
     y = y[head_shift : ]
 	
@@ -249,6 +257,7 @@ def BuildPixToAngleMatrix(pic_path, disk_radius_px, disk_center):
 	px_to_angle_matrix = (px_to_angle_matrix[mask].astype(np.intp) - 1).ravel()
 	
 	return px_to_angle_matrix, mask, px_angle_counts, [pic_crop_U, pic_crop_D, pic_crop_L, pic_crop_R]
+
 
 def PulseBandwidth(y, dx=1.0, level_frac=0.10, level=None):
 	"""
@@ -331,19 +340,26 @@ def PulseBandwidth(y, dx=1.0, level_frac=0.10, level=None):
 ######################
 
 #################################	
-######## Real photo Part ########
+######## Real Photo Part ########
 #################################
 if ("real" in conds):
-	## Get all photo paths
-	photo_paths = glob.glob(osp.join(photo_dir, "*.png"))
-	photo_paths.sort()
-	photo_results = {
-		1000:{},
-		1500:{},
-		2000:{}
-	}
 	
+	voltages = [1000, 1500, 2000]
+# 	voltages = [1500] # debug
 	expsr_times = [30, 50, 70, 90, 110, 130]
+# 	expsr_times = [30, 40, 50, 60, 70, 90, 110, 130]
+# 	expsr_times = [130] # debug
+	
+	## build the dict table entry
+	photo_results = {}
+	for voltage in voltages:
+		photo_results[voltage] = {}
+		for expsr_t in expsr_times:
+			photo_results[voltage][expsr_t] = []
+	
+	## Get all photo paths
+	photo_paths = glob.glob(osp.join(photo_dir, "V_*.png"))
+	photo_paths.sort()
 	
 	### Build a look-up table to place pixel's intensity to an angle-indexed array ###
 	photo = cv2.imread(photo_paths[0], cv2.IMREAD_UNCHANGED)
@@ -373,76 +389,87 @@ if ("real" in conds):
 				px_angle_counts[px_to_angle_matrix[y, x] - 1] += 1
 	
 	# viz
-	plt.figure(dpi=fig_dpi)
-	plt.imshow(px_to_angle_matrix > 0)
-	plt.show()
+# 	plt.figure(dpi=fig_dpi)
+# 	plt.imshow(px_to_angle_matrix > 0)
+# 	plt.show()
 	
 	# mask valid labels and map 1..N -> 0..N-1
 	mask = px_to_angle_matrix > 0
 	px_to_angle_matrix = (px_to_angle_matrix[mask].astype(np.intp) - 1).ravel()
 	
-	for photo_idx in range(len(photo_paths)):
-	# for photo_idx in range(60, 90): # debug
-		photo_path = photo_paths[photo_idx]
-		photo_name = photo_path.split(os.sep)[-1][:-4]
-		
-		## build the dict table entry
-		_, voltage, _, expsr_t, _ = photo_name.split("_")
-		voltage, expsr_t = int(voltage), int(expsr_t)
-		if (expsr_t not in photo_results[voltage]):
-			photo_results[voltage][expsr_t] = []
-		
-		# viz
-	# 	if (photo_idx % 5 == 0):
-	# 		plt.figure(dpi=fig_dpi)
-		
-		## read photo
-		photo = cv2.imread(photo_path, cv2.IMREAD_UNCHANGED)
-		photo = photo.astype(np.float32) / np.iinfo(photo.dtype).max
-		
-		# crop photo and convert to grayscale
-		disk_radius_max = round(real_disk_radius_px * disk_radius_ROI[1])
-		photo = photo[photo_crop_U : photo_crop_D, photo_crop_L : photo_crop_R,	:]
-		photo = cv2.cvtColor(photo, cv2.COLOR_BGR2GRAY)
+	for voltage in voltages:
+		for expsr_t in expsr_times:
 			
-		# viz
-	# 	plt.figure(dpi=fig_dpi)
-	# 	plt.imshow(photo, cmap='gray')
-	# 	plt.show()
+			# viz
+# 			plt.figure(dpi=fig_dpi)
+			
+			for idx in range(1, 6):
 		
-	 	## calculate averaged intensity for each angle entry
-		photo = photo[mask].astype(float).ravel()
-		photo_result = np.bincount(px_to_angle_matrix, weights=photo, minlength=len(px_angle_counts))
-		photo_result = photo_result / px_angle_counts
-	
-		# shift data to become [14999:35999] + [0:2999]
-		photo_result = np.append(
-			photo_result[(180 + angle_exclude_range[1]) * 100 - 1: 35999],
-			photo_result[ : (180 + angle_exclude_range[0]) * 100]
-		)
-	
-		## Normalize y-axis to 0 to 1
-		max_ = np.nanmax(photo_result)
-		min_ = np.nanmin(photo_result)
-		photo_result = (photo_result - min_) / (max_ - min_)
-		
-		# viz
-	# 	plt.figure(dpi=fig_dpi)
-	# 	plt.plot(photo_result)
-	# 	plt.show()
-		
-		shift_photo_result, _ = AlignFirstFall(photo_result, "real", target_x=12500, level=0.5, high=0.9, dx=1.0)
-		photo_results[voltage][expsr_t].append(shift_photo_result[12500 - pad:12500 + pad])
-		
-		# viz
-	# 	plt.figure(dpi=fig_dpi)
-	# 	plt.plot(shift_photo_result[10600:14400])
-	# 	if (photo_idx % 5 == 4):
-	# 		plt.show()
+				photo_path = photo_dir + f"V_{str(voltage)}_t_{str(expsr_t).zfill(4)}_{str(idx)}.png"
+				
+				## read photo
+				photo = cv2.imread(photo_path, cv2.IMREAD_UNCHANGED)
+				photo = photo.astype(np.float32) / np.iinfo(photo.dtype).max
+				
+				# crop photo and convert to grayscale
+				disk_radius_max = round(real_disk_radius_px * disk_radius_ROI[1])
+				photo = photo[photo_crop_U : photo_crop_D, photo_crop_L : photo_crop_R,	:]
+				photo = cv2.cvtColor(photo, cv2.COLOR_BGR2GRAY)
+					
+				# viz
+			# 	plt.figure(dpi=fig_dpi)
+			# 	plt.imshow(photo, cmap='gray')
+			# 	plt.show()
+				
+			 	## calculate averaged intensity for each angle entry
+				photo = photo[mask].astype(float).ravel()
+				photo_result = np.bincount(px_to_angle_matrix, weights=photo, minlength=len(px_angle_counts))
+				photo_result = photo_result / px_angle_counts
+			
+				# shift data to become [14999:35999] + [0:2999]
+				photo_result = np.append(
+					photo_result[(180 + angle_exclude_range[1]) * 100 - 1: 35999],
+					photo_result[ : (180 + angle_exclude_range[0]) * 100]
+				)
+			
+				## Normalize y-axis to 0 to 1
+				max_ = np.nanmax(photo_result)
+				min_ = np.nanmin(photo_result)
+				photo_result = (photo_result - min_) / (max_ - min_)
+				
+				# viz
+			# 	plt.figure(dpi=fig_dpi)
+			# 	plt.plot(photo_result)
+			# 	plt.show()
+				
+				shift_photo_result, _ = AlignFirstFall(photo_result, "real", target_x=2500, level=0.5, high=0.9, dx=1.0)
+				
+# 				pad_factor = 1.0
+# 				
+# 				if (12500 - round(pad_factor * pad) < 0):
+#  					shift_photo_result = np.append(np.full(round(pad_factor * pad) - 12500, np.nan), shift_photo_result)
+# 				
+# 				head = 12500 - round(pad_factor * pad)
+# 				
+# 				if (len(shift_photo_result) < 12500 + round(pad_factor * pad)):
+# 					shift_photo_result = np.append(
+# 						shift_photo_result,
+# 						np.full(12500 + round(pad_factor * pad) - len(shift_photo_result), np.nan)
+# 					)
+# 					
+# 				tail = 12500 + round(pad_factor * pad)
+				photo_results[voltage][expsr_t].append(shift_photo_result[: 14000])
+				
+				# viz
+# 				plt.plot(photo_results[voltage][expsr_t][-1])
+				
+			# viz
+# 			print(f"{voltage} mV, {expsr_t} ms")
+# 			plt.show()
 	
 	### Average aligned and cropped step-down signals ###
-	for voltage in photo_results:
-		for expsr_t in photo_results[voltage]:
+	for voltage in voltages:
+		for expsr_t in expsr_times:
 			signal = np.vstack(photo_results[voltage][expsr_t])
 			signal = np.nanmean(signal, axis=0)
 			
@@ -456,30 +483,37 @@ if ("real" in conds):
 		
 			photo_results[voltage][expsr_t] = signal
 			
+	
 	### Calculate transition angles ###
 	transition_angles = []
-	voltages = []
-	
-	for voltage in photo_results:
-		voltages.append(voltage)
+	for voltage in voltages:
 		temp = []
-		for expsr_t in photo_results[voltage]:
+		# viz
+		plt.figure(dpi=fig_dpi)
+		
+		for expsr_t in expsr_times:
 			signal = photo_results[voltage][expsr_t]
 			
 			## normalize y-axis to 0 to 1 again
 			y_coord = (signal - np.min(signal)) / (np.max(signal) - np.min(signal))
 			
-			# viz
-	# 		print(f"{voltage} mV, {expsr_t} ms")
-	# 		plt.figure(dpi=fig_dpi)
-	# 		plt.plot(y_coord)
-	# 		plt.show()
-			
 			## Find 90% and 10% positions in [mm]
-			y_90_idx = np.argmax(y_coord <= 0.9)
-			y_10_idx = np.argmax(y_coord <= 0.1)
+# 			y_90_idx = np.argmax(y_coord <= 0.9)
+# 			y_10_idx = np.argmax(y_coord <= 0.1)
+# 			temp.append(y_10_idx - y_90_idx)
 			
-			temp.append(y_10_idx - y_90_idx)
+			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
+			temp.append(bandwidth)
+			
+			# viz
+# 			print(f"{voltage} mV, {expsr_t} ms")
+			plt.plot(np.arange(0, 140.00, 0.01), y_coord, label=f"t={expsr_t} ms")
+			plt.xlabel('angle [deg]')
+			plt.ylabel('pixel intensity')
+		
+		# viz
+		plt.legend()
+		plt.show()
 		
 		transition_angles.append(temp)
 	
@@ -490,13 +524,214 @@ if ("real" in conds):
 		
 		print("")
 	
-	for voltage_idx in range(len(voltages)):
-		print(f"{voltages[voltage_idx]} mV")
+# 	for voltage_idx in range(len(voltages)):
+# 		print(f"{voltages[voltage_idx]} mV")
+# 		plt.figure(dpi=fig_dpi)
+# 		plt.plot(expsr_times, np.array(transition_angles[voltage_idx]) / angle_div_precision)
+# 		plt.show()
+
+
+##################################	
+######## Synth Image Part ########
+##################################
+if ("synth" in conds):
+	
+	voltages = [1000, 1500, 2000]
+# 	voltages = [1500] # debug
+	expsr_times = [30, 50, 70, 90, 110, 130]
+# 	expsr_times = [30, 40, 50, 60, 70]
+# 	expsr_times = [130] # debug
+	
+	## build the dict table entry
+	img_results = {}
+	img_path_dict = {}
+	for voltage in voltages:
+		
+		img_results[voltage] = {}
+		img_path_dict[voltage] = {}
+		
+		for expsr_t in expsr_times:
+			img_results[voltage][expsr_t] = []
+			img_path_dict[voltage][expsr_t] = []
+	
+	## Get all image paths
+	for voltage in voltages:
+		for expsr_t in expsr_times:
+			img_path_dict[voltage][expsr_t] = glob.glob(osp.join(img_base_dir, f"V_{str(voltage)}_t_{str(expsr_t).zfill(4)}", "*.png"))
+			img_path_dict[voltage][expsr_t].sort()
+	
+	### Build a look-up table to place pixel's intensity to an angle-indexed array ###
+	img = cv2.imread(img_path_dict[voltages[0]][expsr_times[0]][0], cv2.IMREAD_UNCHANGED)
+	img_h, img_w = img.shape[:2]
+	# crop img and convert to grayscale
+	disk_radius_max = round(synth_disk_radius_px * disk_radius_ROI[1])
+	img_crop_U = max(0, synth_disk_center[1] - disk_radius_max)
+	img_crop_D = min(img_h, synth_disk_center[1] + disk_radius_max)
+	img_crop_L = max(0, synth_disk_center[0] - disk_radius_max)
+	img_crop_R = min(img_w, synth_disk_center[0] + disk_radius_max)
+	img = img[img_crop_U : img_crop_D, img_crop_L : img_crop_R,	0]
+	
+	px_to_angle_matrix = np.zeros(img.shape, dtype=int)
+	px_angle_counts = np.zeros(360 * angle_div_precision, dtype=int)
+	for x in range(img.shape[1]):
+		for y in range(img.shape[0]):
+			nrmlz_x = x / synth_disk_radius_px - disk_radius_ROI[1]
+			nrmlz_y = y / synth_disk_radius_px - disk_radius_ROI[1]
+			nrmlz_r = np.linalg.norm([nrmlz_x, nrmlz_y])
+			angle = np.arctan2(nrmlz_y, nrmlz_x) * 180.0/pi # [deg]
+			if ((nrmlz_r < disk_radius_ROI[0]) or (nrmlz_r > disk_radius_ROI[1])):
+				px_to_angle_matrix[y, x] = -1
+	# 			px_angle_counts[px_to_angle_matrix[y, x] - 1] = -1
+			
+			else:
+				px_to_angle_matrix[y, x] = round((angle + 180.0) * angle_div_precision)
+				px_angle_counts[px_to_angle_matrix[y, x] - 1] += 1
+	
+	# viz
+# 	plt.figure(dpi=fig_dpi)
+# 	plt.imshow(px_to_angle_matrix > 0)
+# 	plt.show()
+	
+	# mask valid labels and map 1..N -> 0..N-1
+	mask = px_to_angle_matrix > 0
+	px_to_angle_matrix = (px_to_angle_matrix[mask].astype(np.intp) - 1).ravel()
+	
+	for voltage in voltages:
+		for expsr_t in expsr_times:
+			
+			# viz
+# 			plt.figure(dpi=fig_dpi)
+			
+			for img_idx in range(10, 110):
+		
+				img_path = img_path_dict[voltage][expsr_t][img_idx]
+				
+				## read image
+				img = cv2.imread(img_path, cv2.IMREAD_UNCHANGED)
+				img = img.astype(np.float32) / np.iinfo(img.dtype).max
+				
+				# crop image and convert to grayscale
+				disk_radius_max = round(synth_disk_radius_px * disk_radius_ROI[1])
+				img = img[img_crop_U : img_crop_D, img_crop_L : img_crop_R,	:]
+				img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+					
+				# viz
+			# 	plt.figure(dpi=fig_dpi)
+			# 	plt.imshow(img, cmap='gray')
+			# 	plt.show()
+				
+			 	## calculate averaged intensity for each angle entry
+				img = img[mask].astype(float).ravel()
+				img_result = np.bincount(px_to_angle_matrix, weights=img, minlength=len(px_angle_counts))
+				img_result = img_result / px_angle_counts
+			
+				## Normalize y-axis to 0 to 1
+				max_ = np.nanmax(img_result)
+				min_ = np.nanmin(img_result)
+				img_result = (img_result - min_) / (max_ - min_)
+				
+				## ignore wrong data
+				if (np.argmax(img_result <= 0.1) - np.argmax(img_result <= 0.9) < 250):
+					continue
+				
+				else:
+					# viz
+				# 	plt.figure(dpi=fig_dpi)
+				# 	plt.plot(img_result)
+				# 	plt.show()
+					
+					shift_img_result, _ = AlignFirstFall(img_result, "synth", target_x=2500, level=0.5, high=0.9, dx=1.0)
+					
+					if (shift_img_result[7000] > 0.5):
+						continue
+					
+# 					pad_factor = 1.0
+# 					
+# 					if (12500 - round(pad_factor * front_pad) < 0):
+# 	 					shift_img_result = np.append(np.full(round(pad_factor * front_pad) - 12500, np.nan), shift_img_result)
+# 					
+# 					head = 12500 - round(pad_factor * front_pad)
+# 					
+# 					if (len(shift_img_result) < 12500 + round(pad_factor * back_pad)):
+# 						shift_img_result = np.append(
+# 							shift_img_result,
+# 							np.full(12500 + round(pad_factor * pad) - len(shift_img_result), np.nan)
+# 						)
+# 						
+# 					tail = 12500 + round(pad_factor * pad)
+					img_results[voltage][expsr_t].append(shift_img_result[:14000])
+					
+					# viz
+# 					plt.plot(img_results[voltage][expsr_t][-1])
+				
+			# viz
+# 			print(f"{voltage} mV, {expsr_t} ms")
+# 			plt.show()
+	
+	### Average aligned and cropped step-down signals ###
+	for voltage in voltages:
+		for expsr_t in expsr_times:
+			signal = np.vstack(img_results[voltage][expsr_t])
+			signal = np.nanmean(signal, axis=0)
+			
+			# viz
+	# 		print(f"{voltage} mV, {expsr_t} ms")
+	# 		plt.figure(dpi=fig_dpi)
+	# 		plt.plot(signal)
+	# 		plt.show()
+			
+			# store the result
+		
+			img_results[voltage][expsr_t] = signal
+			
+	### Calculate transition angles ###
+	transition_angles = []
+	for voltage in voltages:
+		temp = []
+		# viz
 		plt.figure(dpi=fig_dpi)
-		plt.plot(expsr_times, np.array(transition_angles[voltage_idx]) / angle_div_precision)
+		
+		for expsr_t in expsr_times:
+			signal = img_results[voltage][expsr_t]
+			
+			## normalize y-axis to 0 to 1 again
+			y_coord = (signal - np.min(signal)) / (np.max(signal) - np.min(signal))
+			
+			## Find 90% and 10% positions in [mm]
+# 			y_90_idx = np.argmax(y_coord <= 0.9)
+# 			y_10_idx = np.argmax(y_coord <= 0.1)
+# 			temp.append(y_10_idx - y_90_idx)
+
+			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
+			temp.append(bandwidth)
+			
+			# viz
+# 			print(f"{voltage} mV, {expsr_t} ms")
+			plt.plot(np.arange(0, 140.00, 0.01), y_coord, label=f"t={expsr_t} ms")
+			plt.xlabel('angle [deg]')
+			plt.ylabel('pixel intensity')
+		
+		# viz
+		plt.legend()
 		plt.show()
+		
+		transition_angles.append(temp)
+	
+	print("")
+	for voltage_idx in range(len(voltages)):
+		for expsr_t_idx in range(len(expsr_times)):
+			print(f"{transition_angles[voltage_idx][expsr_t_idx] / angle_div_precision: .2f}", end='\t')
+		
+		print("")
+	
+# 	for voltage_idx in range(len(voltages)):
+# 		print(f"{voltages[voltage_idx]} mV")
+# 		plt.figure(dpi=fig_dpi)
+# 		plt.plot(expsr_times, np.array(transition_angles[voltage_idx]) / angle_div_precision)
+# 		plt.show()
 
 
+'''
 ##################################	
 ######## Synth Image Part ########
 ##################################
@@ -532,7 +767,7 @@ if ("synth" in conds):
 		for expsr_t in expsr_times:
 			print(f"Getting phase angle: expsr_t = {expsr_t} ms")
 			for img_idx in range(img_idx_range[0], img_idx_range[1]):
-# 			for img_idx in [38]: # debug
+# 			for img_idx in [39]: # debug
 				img = cv2.imread(osp.join(phase_base_dir, f"V_{voltage}_t_{str(expsr_t).zfill(4)}/", f"frame_{img_idx}.png"))
 				img = img.astype(np.float32) / np.iinfo(img.dtype).max
 				
@@ -569,8 +804,10 @@ if ("synth" in conds):
 			print(f"Rotate and average all images: expsr_t = {expsr_t} ms")
 			rot_imgs = []
 			for img_idx in range(img_idx_range[0], img_idx_range[1]):
-# 			for img_idx in [38]: # debug
+# 			for img_idx in [39]: # debug
 				img = cv2.imread(osp.join(img_base_dir, f"V_{voltage}_t_{str(expsr_t).zfill(4)}/", f"frame_{img_idx}.png"))
+				phase = cv2.imread(osp.join(phase_base_dir, f"V_{voltage}_t_{str(expsr_t).zfill(4)}/", f"frame_{img_idx}.png"))
+				img = img - phase
 				img = img.astype(np.float32) / np.iinfo(img.dtype).max
 				
 				## Rotate the image
@@ -624,7 +861,7 @@ if ("synth" in conds):
 			average_imgs[voltage][expsr_t] = img
 # 			img = average_imgs[voltage][expsr_t]
 			
-			img = 1 - np.clip((1 - img) * 200, 0., 1.0)
+# 			img = 1 - np.clip((1 - img) * 200, 0., 1.0)
 			
 			# Crop image and convert to grayscale
 			disk_radius_max = round(synth_disk_radius_px * disk_radius_ROI[1])
@@ -649,10 +886,10 @@ if ("synth" in conds):
 			# viz
 			print(f"{voltage} mV, {expsr_t} ms")
 			plt.figure(dpi=fig_dpi)
-			plt.plot(img_result[10000 : 20000])
+			plt.plot(range(2500, 10000), img_result[2500:10000])
 			plt.show()
 			
-			img_results[voltage][expsr_t] = img_result[10000 : 20000]
+			img_results[voltage][expsr_t] = img_result[2500:10000]
 			
 	### Calculate transition angles ###
 	y_90_angles = []
@@ -668,8 +905,9 @@ if ("synth" in conds):
 			
 			## Find 90% and 10% positions in [mm]
 			y_90_idx = np.argmax(signal <= 0.9)
-			y_10_idx = np.argmax(signal <= 0.1)
-			bandwidth = (10000 - np.argmax(signal[::-1] > 0.1)) - np.argmax(signal > 0.1)
+			y_10_idx = 2500 + np.argmax(signal >= 0.1)
+# 			bandwidth = (10000 - np.argmax(signal[::-1] > 0.1)) - np.argmax(signal > 0.1)
+			bandwidth = (9000 - y_10_idx)
 # 			bandwidth, _, _ = PulseBandwidth(signal)
 			
 			temp1.append(y_90_idx)
@@ -706,7 +944,7 @@ if ("synth" in conds):
 # 		plt.figure(dpi=fig_dpi)
 # 		plt.plot(expsr_times, np.array(transition_angles[voltage_idx]) / angle_div_precision)
 # 		plt.show()
-	
+'''	
 
 
 
