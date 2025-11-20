@@ -32,8 +32,8 @@ if ("synth" in conds):
 #### Static parameters ####
 ## Image Coordinates: +X: Right, +Y: Down
 if ("real" in conds):
-	real_disk_center = [1022, 766] # [px], (x, y)
-	real_disk_radius_px = 803 # [px], disk radius
+	real_disk_center = [1028, 769] # [px], (x, y)
+	real_disk_radius_px = 796 # [px], disk radius
 	angle_exclude_range = [-150, -30] # [deg]
 
 if ("synth" in conds):
@@ -49,13 +49,13 @@ disk_radius_mm = 150 # [mm], disk radius
 # portion = 0.8
 portion = 0.5
 # pad = 1650 # for portion = 0.8
-front_pad = 1600 # for portion = 0.5
-back_pad = 9000 + 1600
+pad = 3500 # for portion = 0.5
 
 disk_radius_ROI = [2.0/3 * portion, 2.0/3] # [1/1]
 angle_div_precision = 100 # 0.01 deg
-fig_dpi = 400
 
+fig_dpi = 400
+fig_font_size = 16
 
 #####################################
 ######## Function Set Starts ########
@@ -442,23 +442,24 @@ if ("real" in conds):
 			# 	plt.plot(photo_result)
 			# 	plt.show()
 				
-				shift_photo_result, _ = AlignFirstFall(photo_result, "real", target_x=2500, level=0.5, high=0.9, dx=1.0)
+				shift_photo_result, _ = AlignFirstFall(photo_result, "real", target_x=12500, level=0.5, high=0.9, dx=1.0)
 				
-# 				pad_factor = 1.0
-# 				
-# 				if (12500 - round(pad_factor * pad) < 0):
-#  					shift_photo_result = np.append(np.full(round(pad_factor * pad) - 12500, np.nan), shift_photo_result)
-# 				
-# 				head = 12500 - round(pad_factor * pad)
-# 				
-# 				if (len(shift_photo_result) < 12500 + round(pad_factor * pad)):
-# 					shift_photo_result = np.append(
-# 						shift_photo_result,
-# 						np.full(12500 + round(pad_factor * pad) - len(shift_photo_result), np.nan)
-# 					)
-# 					
-# 				tail = 12500 + round(pad_factor * pad)
-				photo_results[voltage][expsr_t].append(shift_photo_result[: 14000])
+				pad_factor = 1.0
+				if (12500 - round(pad_factor * pad) < 0):
+ 					shift_photo_result = np.append(np.full(round(pad_factor * pad) - 12500, np.nan), shift_photo_result)
+				
+				head = 12500 - round(pad_factor * pad)
+				
+				if (len(shift_photo_result) < 12500 + round(pad_factor * pad)):
+ 					shift_photo_result = np.append(
+						shift_photo_result,
+						np.full(12500 + round(pad_factor * pad) - len(shift_photo_result), np.nan)
+ 					)
+ 					
+				tail = 12500 + round(pad_factor * pad)
+				
+				photo_results[voltage][expsr_t].append(shift_photo_result[head: tail])
+# 				photo_results[voltage][expsr_t].append(shift_photo_result[: 14000])
 				
 				# viz
 # 				plt.plot(photo_results[voltage][expsr_t][-1])
@@ -498,21 +499,23 @@ if ("real" in conds):
 			y_coord = (signal - np.min(signal)) / (np.max(signal) - np.min(signal))
 			
 			## Find 90% and 10% positions in [mm]
-# 			y_90_idx = np.argmax(y_coord <= 0.9)
-# 			y_10_idx = np.argmax(y_coord <= 0.1)
-# 			temp.append(y_10_idx - y_90_idx)
+			y_90_idx = np.argmax(y_coord <= 0.9)
+			y_10_idx = np.argmax(y_coord <= 0.1)
+			temp.append(y_10_idx - y_90_idx)
 			
-			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
-			temp.append(bandwidth)
+# 			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
+# 			temp.append(bandwidth)
 			
 			# viz
 # 			print(f"{voltage} mV, {expsr_t} ms")
-			plt.plot(np.arange(0, 140.00, 0.01), y_coord, label=f"t={expsr_t} ms")
-			plt.xlabel('angle [deg]')
-			plt.ylabel('pixel intensity')
+			plt.plot(np.arange(0, 2 * pad / 100, 0.01), y_coord, label=f"t={expsr_t} ms")
+			plt.xlabel('angle [deg]', fontsize=fig_font_size)
+			plt.ylabel('pixel intensity', fontsize=fig_font_size)
+			plt.xticks(fontsize=fig_font_size)
+			plt.yticks(fontsize=fig_font_size)
 		
 		# viz
-		plt.legend()
+		plt.legend(fontsize=fig_font_size - 2)
 		plt.show()
 		
 		transition_angles.append(temp)
@@ -601,7 +604,7 @@ if ("synth" in conds):
 			
 			# viz
 # 			plt.figure(dpi=fig_dpi)
-			
+		
 			for img_idx in range(10, 110):
 		
 				img_path = img_path_dict[voltage][expsr_t][img_idx]
@@ -640,26 +643,27 @@ if ("synth" in conds):
 				# 	plt.plot(img_result)
 				# 	plt.show()
 					
-					shift_img_result, _ = AlignFirstFall(img_result, "synth", target_x=2500, level=0.5, high=0.9, dx=1.0)
+					shift_img_result, _ = AlignFirstFall(img_result, "synth", target_x=12500, level=0.5, high=0.9, dx=1.0)
 					
-					if (shift_img_result[7000] > 0.5):
+					pad_factor = 1.0
+					if (12500 - round(pad_factor * pad) < 0):
+ 	 					shift_img_result = np.append(np.full(round(pad_factor * pad) - 12500, np.nan), shift_img_result)
+ 					
+					head = 12500 - round(pad_factor * pad)
+ 					
+					if (len(shift_img_result) < 12500 + round(pad_factor * pad)):
+						shift_img_result = np.append(
+ 							shift_img_result,
+ 							np.full(12500 + round(pad_factor * pad) - len(shift_img_result), np.nan)
+						)
+						
+					tail = 12500 + round(pad_factor * pad)
+					
+					if (shift_img_result[head + 6000] > 0.5):
 						continue
 					
-# 					pad_factor = 1.0
-# 					
-# 					if (12500 - round(pad_factor * front_pad) < 0):
-# 	 					shift_img_result = np.append(np.full(round(pad_factor * front_pad) - 12500, np.nan), shift_img_result)
-# 					
-# 					head = 12500 - round(pad_factor * front_pad)
-# 					
-# 					if (len(shift_img_result) < 12500 + round(pad_factor * back_pad)):
-# 						shift_img_result = np.append(
-# 							shift_img_result,
-# 							np.full(12500 + round(pad_factor * pad) - len(shift_img_result), np.nan)
-# 						)
-# 						
-# 					tail = 12500 + round(pad_factor * pad)
-					img_results[voltage][expsr_t].append(shift_img_result[:14000])
+					img_results[voltage][expsr_t].append(shift_img_result[head : tail])
+# 					img_results[voltage][expsr_t].append(shift_img_result[:14000])
 					
 					# viz
 # 					plt.plot(img_results[voltage][expsr_t][-1])
@@ -698,21 +702,23 @@ if ("synth" in conds):
 			y_coord = (signal - np.min(signal)) / (np.max(signal) - np.min(signal))
 			
 			## Find 90% and 10% positions in [mm]
-# 			y_90_idx = np.argmax(y_coord <= 0.9)
-# 			y_10_idx = np.argmax(y_coord <= 0.1)
-# 			temp.append(y_10_idx - y_90_idx)
+			y_90_idx = np.argmax(y_coord <= 0.9)
+			y_10_idx = np.argmax(y_coord <= 0.1)
+			temp.append(y_10_idx - y_90_idx)
 
-			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
-			temp.append(bandwidth)
+# 			bandwidth = len(y_coord) - (np.argmax(y_coord <= 0.1) + np.argmax(y_coord[::-1] <= 0.1))
+# 			temp.append(bandwidth)
 			
 			# viz
 # 			print(f"{voltage} mV, {expsr_t} ms")
-			plt.plot(np.arange(0, 140.00, 0.01), y_coord, label=f"t={expsr_t} ms")
-			plt.xlabel('angle [deg]')
-			plt.ylabel('pixel intensity')
-		
+			plt.plot(np.arange(0, 2 * pad / 100, 0.01), y_coord, label=f"t={expsr_t} ms")
+			plt.xlabel('angle [deg]', fontsize=fig_font_size)
+			plt.ylabel('pixel intensity', fontsize=fig_font_size)
+			plt.xticks(fontsize=fig_font_size)
+			plt.yticks(fontsize=fig_font_size)
+
 		# viz
-		plt.legend()
+		plt.legend(fontsize=fig_font_size - 2)
 		plt.show()
 		
 		transition_angles.append(temp)

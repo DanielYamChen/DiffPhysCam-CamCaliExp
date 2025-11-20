@@ -130,7 +130,7 @@ img_dir_dict["synth"] = "../Data/Synth/BLUR_PNG/"
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
 
 ## switches
-viz = 1
+viz = 0
 
 
 #### import phys_cam model from MyDiffRecMC repo ####
@@ -203,8 +203,8 @@ for round_idx in range(num_rounds):
     synth_defocus_D = np.zeros((len(depths), len(focus_dists)), dtype=float)
     
     # for cond in ["synth", "real"]:
-    # for cond in ["synth"]: # debug
-    for cond in ["real"]: # debug
+    for cond in ["synth"]: # debug
+    # for cond in ["real"]: # debug
     
         img_dir = img_dir_dict[cond]
         
@@ -256,6 +256,7 @@ for round_idx in range(num_rounds):
                     
                     ## read synthetic radiance and depth map
                     radiance = cv2.imread(img_dir_dict["synth"] + img_name, cv2.IMREAD_UNCHANGED)
+                    assert (radiance is not None), f"cannot read {img_dir_dict['synth'] + img_name}"
                     radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
                     radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
                     if (img_h < radiance.shape[0]):
@@ -388,13 +389,14 @@ for round_idx in range(num_rounds):
                 plt.legend(fontsize=fig_font_size-2)
                 plt.show()
     
-    real_defocus_D = np.array([
-        [0.245742, 0.860095, 1.22871, 1.22871, 1.47445],
-        [1.9121, 0.637367, 0.95605, 0.95605, 0.95605],
-        [8.83685, 3.39879, 1.35952, 1.35952, 1.35952],
-        [15.2339, 5.8592, 2.34368, 2.34368, 2.34368],
-        [31.6212, 14.5944, 4.86479, 4.86479, 4.86479],
-    ], dtype=float)
+    # real_defocus_D = np.array([
+    #     [0.245742, 0.860095, 1.22871, 1.22871, 1.47445],
+    #     [1.9121, 0.637367, 0.95605, 0.95605, 0.95605],
+    #     [8.83685, 3.39879, 1.35952, 1.35952, 1.35952],
+    #     [15.2339, 5.8592, 2.34368, 2.34368, 2.34368],
+    #     [31.6212, 14.5944, 4.86479, 4.86479, 4.86479],
+    # ], dtype=float)
+    assert False
     
     synth_defocus_D = synth_defocus_D[~np.eye(synth_defocus_D.shape[0], dtype=bool)].reshape(-1)
     real_defocus_D = real_defocus_D[~np.eye(real_defocus_D.shape[0], dtype=bool)].reshape(-1)
