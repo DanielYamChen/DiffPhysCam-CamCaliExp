@@ -62,9 +62,12 @@ def ReadDepthFromFile(file_path):
         return depth_map
 
 #### arguments ####
-src_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/BIN/"
-dst_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/PNG/"
-src_depth_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/DepthCam/BIN/"
+# src_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/BIN/"
+# dst_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/FrontCam/PNG/"
+# src_depth_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/HMMWV_MystVillage/DepthCam/BIN/"
+src_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/GetSceneRadiance/PHYS_CAM/BIN/"
+dst_img_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/GetSceneRadiance/PHYS_CAM/PNG/"
+src_depth_dir = "/home/bohsun/UW_Madison/Research/build_my_chrono_wisc/bin/GetSceneRadiance/DEPTH_CAM/BIN/"
 use_ROI = True
 far_clip = 1e5 # [m]
 

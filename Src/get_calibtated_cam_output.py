@@ -69,8 +69,8 @@ phys_cam_model_params_path = "../../MyDiffRecMC/sim_cam_model_params.json"
 # cond = "defocus_cali"
 # cond = "sim_scene_01"
 # cond = "sim_scene_02"
-# cond = "sim_scene_03"
-cond = "sim_experiment"
+cond = "sim_scene_03"
+# cond = "sim_experiment"
 
 if (cond in ["expsr_cali", "defocus_cali"]):
     
@@ -107,10 +107,12 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
 
     ## saving switches
     save_imgs = 1
-    save_defocus_tensor = 1
-    save_configs_json = 1
+    save_defocus_tensor = 0
+    save_configs_json = 0
     
     viz = 0
+    
+    far_clip = 100 # [m]
 
 elif (cond in ["sim_experiment"]):
     
@@ -126,9 +128,22 @@ elif (cond in ["sim_experiment"]):
     dst_img_dir = "../Data/Synth/SimExperiment/Img/"
     
     ## saving switches
-    save_imgs = 0
+    save_imgs = 1
+    add_annotate = 1
     
-    viz = 1
+    viz_img = 0
+    viz_defocus_map = 0
+    
+    ## font style
+    font_scale = 1
+    font_color = (1.0, 1.0, 1.0) # (B, G, R)
+    font_thickness = 2
+    font_style = cv2.FONT_HERSHEY_SIMPLEX
+    txt_posi_x = 10
+    txt_posi_y0 = 30
+    txt_posi_dy = 35
+    
+    far_clip = 1e4 # [m]
 
 #### import phys_cam model from MyDiffRecMC repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
@@ -142,8 +157,7 @@ with open(phys_cam_model_params_path) as json_file:
 
 noise_amp = 0.40
 near_clip = 0.005 # [m]
-# far_clip = 100 # [m]
-far_clip = 1e4 # [m]
+
 
 pixel_size = cam_params["pixel_size"] # [m]
 rgb_QEs = np.array(cam_params["rgb_QEs"], dtype=float)
@@ -509,6 +523,7 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                         ## print log
                         if ((img_idx + 1) % 10 == 0 or img_idx == 0):
                             print(f"g.t. Img [{img_idx+1}/{num_gt_imgs}] created")
+                        
                         img_idx += 1
                     pass
                 pass
@@ -517,54 +532,59 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
     pass
     img_name_prefixes.sort()
     trnsfrms_and_configs_all.sort(key=lambda item: item["img_name"])
-
-    #### devide into train and test json file
-    divisor = 3
-    train_remainders = [0, 1]
-    test_remainders = [2]
-    train_img_name_prefixes = []
-    test_img_name_prefixes = []
-    for img_name_prefix_idx in range(len(img_name_prefixes)):
-        if (img_name_prefix_idx % divisor) in train_remainders:
-            train_img_name_prefixes.append(img_name_prefixes[img_name_prefix_idx])
-        
-        elif (img_name_prefix_idx % divisor) in test_remainders:
-            test_img_name_prefixes.append(img_name_prefixes[img_name_prefix_idx])
     
-    dataset_types = ["train", "test"]
-    train_trnsfrms_and_configs_json = {}
-    test_trnsfrms_and_configs_json = {}
-    for dataset_type in dataset_types:
-        dst_json_path = os.path.join(dst_trnsfrms_and_configs_dir, "trnsfrms_and_configs_" + dataset_type + ".json")
-        img_name_prefixes = globals()[f"{dataset_type}_img_name_prefixes"]
-        trnsfrms_and_configs_json = {}
-        trnsfrms_and_configs_json["fov_x"] = 64.61874824610845 * pi/180.0 # [rad]
-        trnsfrms_and_configs_json["frames"] = {}
-        img_idx = 0
-        for trnsfrms_and_config in trnsfrms_and_configs_all:
-            if trnsfrms_and_config["img_name"][:25] in img_name_prefixes:
-                trnsfrms_and_configs_json["frames"][img_idx] = trnsfrms_and_config
-                img_idx += 1
+    if (save_configs_json):
+        #### devide into train and test json file
+        divisor = 3
+        train_remainders = [0, 1]
+        test_remainders = [2]
+        train_img_name_prefixes = []
+        test_img_name_prefixes = []
+        for img_name_prefix_idx in range(len(img_name_prefixes)):
+            if (img_name_prefix_idx % divisor) in train_remainders:
+                train_img_name_prefixes.append(img_name_prefixes[img_name_prefix_idx])
+            
+            elif (img_name_prefix_idx % divisor) in test_remainders:
+                test_img_name_prefixes.append(img_name_prefixes[img_name_prefix_idx])
+        
+        dataset_types = ["train", "test"]
+        train_trnsfrms_and_configs_json = {}
+        test_trnsfrms_and_configs_json = {}
+        for dataset_type in dataset_types:
+            dst_json_path = os.path.join(dst_trnsfrms_and_configs_dir, "trnsfrms_and_configs_" + dataset_type + ".json")
+            img_name_prefixes = globals()[f"{dataset_type}_img_name_prefixes"]
+            trnsfrms_and_configs_json = {}
+            trnsfrms_and_configs_json["fov_x"] = 64.61874824610845 * pi/180.0 # [rad]
+            trnsfrms_and_configs_json["frames"] = {}
+            img_idx = 0
+            for trnsfrms_and_config in trnsfrms_and_configs_all:
+                if trnsfrms_and_config["img_name"][:25] in img_name_prefixes:
+                    trnsfrms_and_configs_json["frames"][img_idx] = trnsfrms_and_config
+                    img_idx += 1
+                pass
             pass
-        pass
-        
-        globals()[f"{dataset_type}_trnsfrms_and_configs_json"] = trnsfrms_and_configs_json
-        
-        if (save_configs_json):
+            
+            globals()[f"{dataset_type}_trnsfrms_and_configs_json"] = trnsfrms_and_configs_json
+            
             with open(dst_json_path, "w") as outfile: 
                 json.dump(trnsfrms_and_configs_json, outfile, indent=4)
+            
         pass
-    pass
     
 
 if (cond == "sim_experiment"):
 
     radiance_paths = glob.glob(os.path.join(radiance_dir, "*.png"))
     radiance_paths.sort(key=lambda x: int(x.split('_')[-1][:-4]))
-
-    # for radiance_path in radiance_paths:
-    for radiance_path in [radiance_paths[185]]: # debug
+    
+    num_imgs = len(radiance_paths) + 90 * 2
+    out_img_idx = 0
+    for radiance_path_idx in range(len(radiance_paths)):
+    # for radiance_path_idx in range(361, 391): # debug
+    # for radiance_path_idx in [0]: # debug
+        radiance_path = radiance_paths[radiance_path_idx]
         img_name = ('_').join(radiance_path.split(os.sep)[-1].split('_')[1:])
+        img_idx = int(img_name.split('_')[-1][:-4])
         
         ## read synthetic radiance and depth map
         radiance = cv2.imread(radiance_dir + "radiance_" + img_name, cv2.IMREAD_UNCHANGED)
@@ -582,9 +602,81 @@ if (cond == "sim_experiment"):
         if (depth_map_h < depth_map.shape[0]):
             depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
         
-        # at Frame 185, focus_dist: 0.5 m to 2.0 m, taking 60 frames
-        # at Frame 185, focus_dist: 2.0 m to 0.5 m, taking 60 frames
-        cam_config = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dist": 0.5}
+        #### camera control parameter policy ####
+        # at Frame 185, focus_dist: 0.5 m to 2.0 m, taking 45 frames
+        # at Frame 185, focus_dist: 2.0 m to 0.5 m, taking 45 frames
+        # at Frame 500, focus_dist: 0.3 m to 1.8 m, taking 45 frames
+        # at Frame 500, focus_dist: 1.8 m to 0.3 m, taking 45 frames
+        if   (  0 <= img_idx <=  90): # Frames   0 -  90: (2.828, 0.256, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        ## low expsr_time
+        elif ( 91 <= img_idx <= 135): # Frames  91 - 135: (2.828, 0.064, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.064, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (136 <= img_idx <= 180): # Frames 136 - 180: (2.828, 0.128, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.128, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        ## play with focus distance
+        elif (181 <= img_idx <= 270 and img_idx != 185): # Frames 181 - 270: (1.6, 0.064, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 1.600, "expsr_time": 0.064, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (185 == img_idx): # Frame 185: pause and play with focus distance, (1.6, 0.064, 100.0, 0.005, ???)
+            start = 0.5 # [m]
+            cam_configs = {"aperture_num": 1.600, "expsr_time": 0.064, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [start]}
+            num_sub_frames = 90
+            reverse = 1
+            end = 2.0 # [m]
+            increase_step = (end - start) / (num_sub_frames//2)
+            for sub_frame_idx in range(1, num_sub_frames + 1):
+                cam_configs["focus_dists"].append(cam_configs["focus_dists"][-1] + increase_step * reverse)
+                
+                if (sub_frame_idx >= 45):
+                    reverse = -1
+        
+        ## high aperture_num
+        elif (271 <= img_idx <= 315): # Frames 271 - 315: (5.656, 0.256, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 5.656, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (316 <= img_idx <= 360): # Frames 316 - 360: (4.000, 0.256, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 4.000, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        ## high expsr_time
+        elif (361 <= img_idx <= 390): # Frames 361 - 390: (2.828, 0.512, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (391 <= img_idx <= 420): # Frames 391 - 420: (2.828, 1.024, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 1.024, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (421 <= img_idx <= 450): # Frames 421 - 450: (2.828, 2.048, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 2.048, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        ## low aperture_num, play with focus distance again
+        elif (451 <= img_idx <= 495): # Frames 451 - 495: (2.0, 0.512, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.000, "expsr_time": 0.512, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (496 <= img_idx <= 540 and img_idx != 500): # Frames 496 - 540: (1.6, 0.512, 100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 1.600, "expsr_time": 0.512, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (500 == img_idx): # Frame 500: pause and play with focus distance, (1.6, 0.512, 100.0, 0.005, ???)
+            start = 0.3 # [m]
+            cam_configs = {"aperture_num": 1.600, "expsr_time": 0.512, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [start]}
+            num_sub_frames = 90
+            reverse = 1
+            end = 1.8 # [m]
+            increase_step = (end - start) / (num_sub_frames//2)
+            for sub_frame_idx in range(1, num_sub_frames + 1):
+                cam_configs["focus_dists"].append(cam_configs["focus_dists"][-1] + increase_step * reverse)
+                
+                if (sub_frame_idx >= 45):
+                    reverse = -1
+        
+        ## high ISO
+        elif (541 <= img_idx <= 585): # Frames 541 - 585: (2.828, 0.256,  800.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 800.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (586 <= img_idx <= 630): # Frames 586 - 630: (2.828, 0.256, 1600.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 1600.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        ## very high ISO to show noise
+        elif (631 <= img_idx <= 675): # Frames 631 - 675: (2.828, 0.256, 3200.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 0.256, "ISO": 3200.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        elif (676 <= img_idx <= 720): # Frames 676 - 720: (2.828, 2.048,  100.0, 0.005, 1.0)
+            cam_configs = {"aperture_num": 2.828, "expsr_time": 2.048, "ISO":  100.0, "focal_length": 0.005, "focus_dists": [1.0]}
+        
+        # cam_configs = {"aperture_num": 2.828, "expsr_time": 2.048, "ISO": 100.0, "focal_length": 0.005, "focus_dists": [1.0]}
         # ISO_dB_str = "39"
         # cam_config = {"aperture_num": 4.0, "expsr_time": 0.008, "focal_length": 0.005, "focus_dist": 1.000}
         # ISO_dB_str = "00"
@@ -595,40 +687,74 @@ if (cond == "sim_experiment"):
         # cam_config = {"aperture_num": 4.0, "expsr_time": 0.128, "focal_length": 0.005, "focus_dist": 1.000}
             
         # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
-        cam_ctrl_params = []
-        for key in ["aperture_num", "expsr_time", "ISO", "focal_length", "focus_dist"]:
-            cam_ctrl_params.append(cam_config[key])
         
-        defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(depth_map, cam_config)
-        # defocus_D_map = defocus_D_map.astype(float) / gain_params["max_CoC"]
-        # defocus_D_map = cv2.resize(defocus_D_map, (img_w, img_h), cv2.INTER_LINEAR)
-        
-        img = phys_cam(
-            torch.tensor(radiance).unsqueeze(0).to(device),
-            [defocus_tensor.to(device)],
-            torch.tensor([cam_ctrl_params], dtype=torch.float32),
-            depth_map_h, depth_map_w,
-        )[0].detach().cpu().numpy()
-        
-        if (viz):
-            plt.figure(dpi=fig_dpi)
-            plt.imshow(img)
-            plt.tight_layout()
-            plt.axis("off")
-            plt.show()
+        for focus_dist in cam_configs["focus_dists"]:
             
-            plt.figure(dpi=fig_dpi)
-            plt.imshow(defocus_D_map, cmap='plasma')
-            plt.tight_layout()
-            plt.axis("off")
-            plt.colorbar(orientation='horizontal', pad=0.01, shrink=0.70)
-            plt.show()
+            cam_config = cam_configs.copy()
+            del cam_config["focus_dists"]
+            cam_config["focus_dist"] = focus_dist
+            
+            cam_ctrl_params = []
+            for key in ["aperture_num", "expsr_time", "ISO", "focal_length", "focus_dist"]:
+                cam_ctrl_params.append(cam_config[key])
+            
+            defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(depth_map, cam_config)
+            # defocus_D_map = defocus_D_map.astype(float) / gain_params["max_CoC"]
+            # defocus_D_map = cv2.resize(defocus_D_map, (img_w, img_h), cv2.INTER_LINEAR)
+            
+            img = phys_cam(
+                torch.tensor(radiance).unsqueeze(0).to(device),
+                [defocus_tensor.to(device)],
+                torch.tensor([cam_ctrl_params], dtype=torch.float32),
+                depth_map_h, depth_map_w,
+            )[0].detach().cpu().numpy()
+            
+            if (add_annotate):
+                txts = [
+                    "100 % lighting" if (img_idx <= 360) else " 25 % lighting",
+                    f"aperture num: {cam_config['aperture_num']:.2f}",
+                    f"expsr time: {int(1000 * cam_config['expsr_time'])} ms",
+                    f"ISO: {int(cam_config['ISO'])} %",
+                    f"focus dist: {cam_config['focus_dist']:.3f} m",
+                ]
+                for txt_idx in range(len(txts)):
+                    txt_posi_y = txt_posi_y0 + txt_idx * txt_posi_dy
+                    cv2.putText(
+                        img, txts[txt_idx],
+                        (txt_posi_x, txt_posi_y),
+                        font_style, font_scale, font_color, font_thickness, cv2.LINE_AA
+                    )
+            
+            if (viz_img):
+                plt.figure(dpi=fig_dpi)
+                plt.imshow(img)
+                plt.tight_layout()
+                plt.axis("off")
+                plt.show()
+            
+            if (viz_defocus_map):    
+                plt.figure(dpi=fig_dpi)
+                plt.imshow(defocus_D_map, cmap='plasma')
+                plt.tight_layout()
+                plt.axis("off")
+                plt.colorbar(orientation='horizontal', pad=0.01, shrink=0.70)
+                plt.show()
+            
+            ## save output image
+            if (save_imgs):
+                img = np.round(img * 65535.0).astype(np.uint16)
+                dst_img_path = os.path.join(dst_img_dir, f"img_frame_{str(out_img_idx)}.png")
+                assert(cv2.imwrite(
+                    dst_img_path,
+                    cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+                )), f"failed to save to {dst_img_path}"
+            
+            ## print log
+            if ((out_img_idx + 1) % 10 == 0 or out_img_idx == 0):
+                print(f"g.t. Img [{out_img_idx+1}/{num_imgs}] created")
+            
+            out_img_idx += 1
         
-        ## save output image
-        if (save_imgs):
-            img = np.round(img * 65535.0).astype(np.uint16)
-            assert(cv2.imwrite(
-                radiance_dir + img_name,
-                cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
-            )), f"failed to save to {radiance_dir + img_name}"
-    
+        
+        
+        
