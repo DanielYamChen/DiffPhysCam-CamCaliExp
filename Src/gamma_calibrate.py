@@ -16,8 +16,10 @@ matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 
 
+###########################
 #### static parameters ####
-## Data paths
+###########################
+## Paths
 img_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
 real_index_mask_path = "./real_index_mask.txt"
 
@@ -25,7 +27,9 @@ num_area = 120
 color_chs = ['Red', 'Green', 'Blue']
 num_ch = len(color_chs)
 
+#########################
 #### Parse arguments ####
+#########################
 parser = argparse.ArgumentParser(description='gamma_calibrate')
 parser.add_argument('--expsr_option', type=str, default=None, help='base option for gamma calibration')
 parser.add_argument('--viz_slope_plots', action='store_true', help='visualize slope plots')
@@ -177,7 +181,7 @@ if (expsr_option == "expsr_time"):
                     plt.yticks(fontsize=14)
                     plt.xticks(fontsize=14)
                     plt.title(f'{color_chs[ch_idx]}, N = {aprtr_num}, ISO = {ISO} dB', fontsize=14)
-                    plt.show()
+                    plt.show(block=False)
 
 
     distr_bins = np.arange(0, 1.10, 0.05)
@@ -193,7 +197,7 @@ if (expsr_option == "expsr_time"):
             plt.xticks(fontsize=14)
             plt.xlabel("slope", fontsize=14)
             plt.ylabel("number of line segments", fontsize=14)
-            plt.show()
+            plt.show(block=False)
         
         distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
         distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
@@ -281,7 +285,7 @@ elif (expsr_option == "aprtr_num"):
                     # plt.xlim((1, 6.5))
                     # plt.ylim((-6.5, 0.5))
                     plt.title(f'{color_chs[ch_idx]}, ISO = {ISO} dB, expsr_time = {expsr_time} ms', fontsize=14)
-                    plt.show()
+                    plt.show(block=False)
 
     distr_bins = np.arange(0, 1.05, 0.05)
     ch_slope_means = []
@@ -289,7 +293,7 @@ elif (expsr_option == "aprtr_num"):
     for ch_idx in range(num_ch):
         if (viz_slope_hists):
             plt.hist(ch_slopes[ch_idx], bins=distr_bins)
-            plt.show()
+            plt.show(block=False)
         
         distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
         distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
@@ -382,7 +386,7 @@ elif (expsr_option == "ISO"):
                     plt.yticks(fontsize=14)
                     plt.xticks(fontsize=14)
                     plt.title(f'{color_chs[ch_idx]}, aperture_num = {aprtr_num}, expsr_time = {expsr_time} ms', fontsize=14)
-                    plt.show()
+                    plt.show(block=False)
 
     distr_bins = np.arange(0, 1.10, 0.05)
     ch_slope_means = []
@@ -396,7 +400,7 @@ elif (expsr_option == "ISO"):
             plt.xticks(fontsize=14)
             plt.xlabel("slope", fontsize=14)
             plt.ylabel("number of line segments", fontsize=14)
-            plt.show()
+            plt.show(block=False)
         
         distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
         distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
@@ -408,7 +412,7 @@ elif (expsr_option == "ISO"):
         
         print(f"{ch_slope_means[ch_idx]: .4f}")
 
-
+plt.show(block=True)
 
 
 

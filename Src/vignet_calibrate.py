@@ -23,8 +23,9 @@ y = (i - (img_h - 1) / 2) / img_w * L;
         
 Out_ij = In_ij * (1 - G_vignet * (1 - cos(atan(sqrt(x^2 + y^2) / f))^4))
 '''
-
+###########################
 #### static parameters ####
+###########################
 focal_length = 5 # [mm]
 hFOV = 55.7 * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2)
@@ -33,14 +34,16 @@ tol = 0.04
 ## Paths
 png_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/VIGNET_PNG/"
 
+#########################
 #### Parse arguments ####
-# parser = argparse.ArgumentParser(description='vignet_calibrate')
-# parser.add_argument('--viz_result', action='store_true', help='visualize result')
+#########################
+parser = argparse.ArgumentParser(description='vignet_calibrate')
+parser.add_argument('--viz_result', action='store_true', help='visualize result')
 
-# args = parser.parse_args()
-# viz_result = args.viz_result
+args = parser.parse_args()
+viz_result = args.viz_result
 
-viz_result = True
+# viz_result = True
 
 ######################
 ######## MAIN ########
@@ -129,7 +132,7 @@ Y = 1.0 - Y
 
 # plt.figure(dpi=200)
 # plt.plot(X, Y)
-# plt.show()
+# plt.show(block=False)
 
 reg = LinearRegression(fit_intercept=True).fit(X, Y)
 print(f"G_vignet = {reg.coef_[0]:.6f}")
@@ -137,7 +140,7 @@ print(f"R^2 = {reg.score(X, Y):.6f}")
 
 # plt.figure(dpi=200)
 # plt.plot(theta, X)
-# plt.show()
+# plt.show(block=False)
 
 if (viz_result):
 	plt.figure(dpi=200)
@@ -147,8 +150,8 @@ if (viz_result):
 	plt.ylabel("intensity falloff ratio", fontsize=18)
 	plt.xticks(fontsize=18)
 	plt.yticks(fontsize=18)
-	plt.show()
+	plt.show(block=False)
 
-
+plt.show(block=True)
 
     
