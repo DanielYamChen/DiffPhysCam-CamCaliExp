@@ -6,10 +6,13 @@ exposure drop-off calibration of vignetting effect
 @author: Bo-Hsun Chen
 """
 
+import argparse
 import numpy as np
 import glob
 import os
 import cv2
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from math import pi
@@ -27,9 +30,21 @@ hFOV = 55.7 * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2)
 tol = 0.04
 
-#### arguments ####
-png_dir = "../Data/Real/VIGNET_PNG/"
+## Paths
+png_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/VIGNET_PNG/"
 
+#### Parse arguments ####
+# parser = argparse.ArgumentParser(description='vignet_calibrate')
+# parser.add_argument('--viz_result', action='store_true', help='visualize result')
+
+# args = parser.parse_args()
+# viz_result = args.viz_result
+
+viz_result = True
+
+######################
+######## MAIN ########
+######################
 
 ## collect all img paths
 png_paths = glob.glob(os.path.join(png_dir, "*.png"))
@@ -112,25 +127,27 @@ X = 1.0 - np.cos(X)**4
 X = X.reshape(-1, 1)
 Y = 1.0 - Y
 
-plt.plot(X, Y)
-plt.show()
+# plt.figure(dpi=200)
+# plt.plot(X, Y)
+# plt.show()
 
 reg = LinearRegression(fit_intercept=True).fit(X, Y)
 print(f"G_vignet = {reg.coef_[0]:.6f}")
 print(f"R^2 = {reg.score(X, Y):.6f}")
 
-plt.plot(theta, X)
-plt.show()
+# plt.figure(dpi=200)
+# plt.plot(theta, X)
+# plt.show()
 
-plt.figure(dpi=200)
-plt.scatter(theta * 180/pi, Y, s=1)
-plt.plot(theta * 180/pi, reg.coef_[0] * X, color='black')
-plt.xlabel("ray angle [deg]", fontsize=18)
-plt.ylabel("intensity falloff ratio", fontsize=18)
-plt.xticks(fontsize=18)
-plt.yticks(fontsize=18)
-
-plt.show()
+if (viz_result):
+	plt.figure(dpi=200)
+	plt.scatter(theta * 180/pi, Y, s=1)
+	plt.plot(theta * 180/pi, reg.coef_[0] * X, color='black')
+	plt.xlabel("ray angle [deg]", fontsize=18)
+	plt.ylabel("intensity falloff ratio", fontsize=18)
+	plt.xticks(fontsize=18)
+	plt.yticks(fontsize=18)
+	plt.show()
 
 
 
