@@ -468,12 +468,29 @@ for round_idx in range(round_start, round_start + num_rounds):
     # assert False
     
     if (round_idx == 0):
-        real_defocus_Ds = real_defocus_Ds[~np.eye(real_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
+        print("\nReal, Dropping length (mm)")
+        for depth_idx in range(real_defocus_Ds.shape[0]):
+            for focus_dist_idx in range(real_defocus_Ds.shape[1]):
+                print(f"{real_defocus_Ds[depth_idx, focus_dist_idx]: .3f}", end="\t")
+            
+            print("")
+        
+        print("")
 
+        real_defocus_Ds = real_defocus_Ds[~np.eye(real_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
+        
     else:
+        print("\nSynth, Dropping length (mm)")
+        for depth_idx in range(synth_defocus_Ds.shape[0]):
+            for focus_dist_idx in range(synth_defocus_Ds.shape[1]):
+                print(f"{synth_defocus_Ds[depth_idx, focus_dist_idx]: .3f}", end="\t")
+            
+            print("")
+        print("")
+
         synth_defocus_Ds = synth_defocus_Ds[~np.eye(synth_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
-        RMSE = np.sqrt(np.mean(synth_defocus_Ds - real_defocus_Ds)**2)
-        print(f"Round {round_idx}, RMSE: {RMSE:.6f}")
+        mean_err_rate = np.mean(np.abs(synth_defocus_Ds - real_defocus_Ds) / real_defocus_Ds)
+        print(f"Round {round_idx}, mean error rate: {(mean_err_rate * 100.0): .6f} %")
         print(f"defocus_gain: {gain_params['defocus_gain']:.6f}")
         print()
         new_defocus_gain = np.mean(real_defocus_Ds / synth_defocus_Ds)
