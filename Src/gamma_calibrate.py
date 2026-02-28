@@ -206,8 +206,7 @@ if (expsr_option == "expsr_time"):
         x = np.argsort(distr_nums[1:])[::-1][:2] + 1
         ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
         
-        print(np.round(ch_slope_means[ch_idx], 4))
-
+        print(f"{ch_slope_means[ch_idx]: .4f}")
 
 ###########################################################
 #### calibrate function of exposure to aperture number ####

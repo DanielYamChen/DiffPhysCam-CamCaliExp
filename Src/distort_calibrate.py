@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-intrinsic matrix and radial and tangential distortion calibration for a real camera
+Intrinsic matrix and radial and tangential distortion calibration for a real camera
 
 ref: https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html
 
@@ -11,16 +11,18 @@ ref: https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html
 import numpy as np
 import cv2
 import glob
-import os 
+import os
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 
-#### static parameters ####
+###########################
+#### Static parameters ####
+###########################
 criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001) # termination criteria
 
-
- 
-#### arguments ####
-png_dir = "../Data/Real/DISTORT_PNG/"
+#### Paths ####
+png_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DISTORT_PNG/"
 
 # cond = "circular_grid"
 cond = "chess"
@@ -28,16 +30,16 @@ cond = "chess"
 if (cond == "circular_grid"):
     num_cols = 8
     num_rows = num_cols + 1
+    grid_size = 10 # [mm]
 
 elif (cond == "chess"):
     num_cols = 10
     num_rows = 7
-
-if (cond == "circular_grid"):
-    grid_size = 10 # [mm]
-
-elif (cond == "chess"):
     grid_size = 20 # [mm]
+
+######################
+######## MAIN ########
+# #################### 
     
 # prepare object points, like (0, 0, 0), (10, 0, 0), (20, 0, 0) ....,(10 * num_rows, 10 * num_cols, 0), unit [mm]
 obj_pnts = np.zeros((num_rows * num_cols, 3), np.float32)
@@ -100,11 +102,12 @@ for png_path_idx in range(len(png_paths)):
     
     # Find the chess board corners
     if (cond == "circular_grid"):
-        ret, corners = cv2.findCirclesGrid(gray,
-                                           (num_rows, num_cols),
-                                            # flags=(cv2.CALIB_CB_SYMMETRIC_GRID + cv2.CALIB_CB_CLUSTERING),
-                                            blobDetector=detector
-                                           )
+        ret, corners = cv2.findCirclesGrid(
+            gray,
+            (num_rows, num_cols),
+            # flags=(cv2.CALIB_CB_SYMMETRIC_GRID + cv2.CALIB_CB_CLUSTERING),
+            blobDetector=detector,
+        )
     elif (cond == "chess"):
         ret, corners = cv2.findChessboardCorners(
             gray,
@@ -127,10 +130,10 @@ for png_path_idx in range(len(png_paths)):
         img_pnts_set.append(corners2)
      
         # Draw and display the corners
-        plt.figure()
+        plt.figure(dpi=200)
         cv2.drawChessboardCorners(img, (num_rows, num_cols), corners2, ret)
         plt.imshow(img)
-        plt.show()
+        plt.show(block=False)
         
     else:
         print(f"Img [{png_path_idx+1}/{len(png_paths)}] does not find pattern")
@@ -147,6 +150,9 @@ img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 h, w = img.shape[:2]
 newcameramtx, roi = cv2.getOptimalNewCameraMatrix(intrinsic_mtx, distort, (w,h), 1, (w,h))
 
+distort = distort.reshape(-1)
+print(f"(k1, k2, k3) = {distort[0]:.6f}, {distort[1]:.6f}, {distort[4]:.6f}")
+
 ## undistort
 undistort_img = cv2.undistort(img, intrinsic_mtx, distort, None, newcameramtx)
 
@@ -156,11 +162,10 @@ x, y, w, h = roi
 mask[y : y+h, x : x+w] = True
 undistort_img *= mask
 
-plt.figure()
+plt.figure(dpi=200)
 plt.imshow(undistort_img)
-plt.show()
+plt.show(block=True)
 
-distort = distort.reshape(-1)
-print(f"(k1, k2, k3) = {distort[0]:.6f}, {distort[1]:.6f}, {distort[4]:.6f}")
+
 
 

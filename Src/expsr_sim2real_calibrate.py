@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Calibrate exposure gap between synthetic images and real photos
+Calibrate exposure-related parameters, including G_aggregator * QE, D_dark, and expsr2dv_biases, between synthetic radiances and real photos
 
 @author: Bo-Hsun Chen
 """
@@ -11,6 +11,8 @@ import glob
 import os
 import rawpy
 import cv2
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import scipy
 import sklearn
@@ -21,25 +23,46 @@ import sys
 import torch
 import json
 
-#### static parameters ####
+###########################
+#### Static parameters ####
+###########################
 device ="cuda"
 num_area = 120
 color_chs = ['(a) Red', '(b) Green', '(c) Blue']
-num_ch = len(color_chs)
-real_area_px_mapping = np.loadtxt("./real_index_mask.txt", dtype=int, delimiter=',')
-synth_area_px_mapping = np.loadtxt("./synth_index_mask.txt", dtype=int, delimiter=',')
+
 # QEs = [0.4453, 0.5621, 0.4713]
 saturation_thres = 0.99
-img_w = 2048
-img_h = 1536
+img_w = 2048 # [px]
+img_h = 1536 # [px]
 
-#### arguments ####
-real_dir = "../Data/Real/EXPSR_PNG/"
-synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
-radiance_path = "../Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
+focal_length = 0.005 # [m]
+pixel_size = 3.45e-6 # [m]
+
+vignet_gain = 0.483918 # [1/1]
+
+## lens parameters (Arducam LN042 5mm lens)
+hFOV = 55.7 * pi / 180.0 # [rad]
+sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
+
+num_rounds = 4
+
+## Paths
+real_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
+radiance_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
 phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
-cam_configs_path = "../Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
+cam_configs_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
+real_index_mask_path = "./real_index_mask.txt"
+synth_index_mask_path = "./synth_index_mask.txt"
+# synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
 
+### Derived parameters
+num_ch = len(color_chs)
+real_area_px_mapping = np.loadtxt(real_index_mask_path, dtype=int, delimiter=',')
+synth_area_px_mapping = np.loadtxt(synth_index_mask_path, dtype=int, delimiter=',')
+
+######################
+######## MAIN ########
+######################
 
 #### import phys_cam model from MyDiffRecMC repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
@@ -48,14 +71,10 @@ sys.modules["module.name"] = my_modules
 spec.loader.exec_module(my_modules)
 phys_cam = my_modules.PhysDiffCamera(img_h, img_w, 1234, 'cuda')
 
-focal_length = 0.005 # [m]
-pixel_size = 3.45e-6 # [m]
-
 gain_params = {
-    # 'defocus_gain': 5.5227,
     'defocus_gain': 0.,
     'defocus_bias': 0.,
-    'vignet_gain': 0.483918,
+    'vignet_gain': vignet_gain,
     'aggregator_gain': 1.0e8, # proportional gain of illumination aggregation, [1/1]
     'expsr2dv_gains': [1., 1., 1.],
     # 'expsr2dv_biases': [0., 0., 0.],
@@ -71,15 +90,10 @@ noise_params = {
     'FPN_rng_seed': 1234, # seed of random number generator for readout and FPN noises
 }
 
-
 box_inside_len = 1.0 # [m]
 scene_center = np.array([box_inside_len/2, 0., box_inside_len/2])
 nominal_light_center_posi = np.array([0.250, 0.275, box_inside_len])
 max_scene_light = 1800 * 0.10 / np.sum((scene_center - nominal_light_center_posi)**2) # [lux = lumen/m^2]
-
-## lens parameters (Arducam LN042 5mm lens)
-hFOV = hFOV = 55.7 * pi / 180.0 # [rad]
-sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 
 phys_cam.BuildVignetMask(sensor_width, focal_length) 
 phys_cam.artifact_switches = {
@@ -124,7 +138,7 @@ for png_path in png_paths:
 png_names.sort()
 
 #################################### Formula ##################################
-## photo <-> (C * ISO * expsr_time * radiance / aprtr_num**2 * rgb_QEs + ISO * expsr_time * dark_currents) + expsr2dv_biases
+## photo <-> (aggregator_gain * ISO * expsr_time * radiance / aprtr_num**2) * rgb_QEs + (ISO * expsr_time) * dark_currents + expsr2dv_biases
 ## photo <-> ISO * expsr_time * (C * radiance / aprtr_num**2 * rgb_QEs + dark_currents) + expsr2dv_biases
 ##
 ###############################################################################
@@ -132,15 +146,14 @@ png_names.sort()
 rgb_QEs = np.array([1.0, 1.0, 1.0], dtype=float)
 gain_params['expsr2dv_biases'] = [0., 0., 0.]
 synth_RGB_dark_current = np.array([1.0, 1.0, 1.0], dtype=float) # Round 0
-#### iterative linear regression
-num_rounds = 4
+
+#### Iterative linear regression
 for round_idx in range(num_rounds):
     phys_cam.SetModelParameters(sensor_width, pixel_size, max_scene_light, rgb_QEs, gain_params, noise_params)
     
     real_area_RGB_means = []
     synth_area_RGB_means = []
     synth_RGB_dark_signals = []
-    
     
     for png_name_idx in range(len(png_names)):
     # for png_name_idx in range(5): # debug
@@ -168,8 +181,10 @@ for round_idx in range(num_rounds):
             torch.tensor([cam_config], dtype=torch.float32),
             -1, -1,
         )[0].cpu().numpy()
+        
         # plt.imshow(img)
         # plt.show()
+        
         img_flat = img.reshape(-1, 3)
         
         for area_ID_idx in range(num_area):
@@ -201,11 +216,12 @@ for round_idx in range(num_rounds):
     
     ## calculate RMSE
     RMSE = np.sqrt(np.mean((synth_area_RGB_means + synth_RGB_dark_signals - real_area_RGB_means)**2)) 
-    print(f"Round {round_idx}, RMSE: {RMSE:.6f}")
-    print(f"  Red: {rgb_QEs[0]:.5f}, {synth_RGB_dark_current[0]:.9f}, {gain_params['expsr2dv_biases'][0]:.6f}")
-    print(f"Green: {rgb_QEs[1]:.5f}, {synth_RGB_dark_current[1]:.9f}, {gain_params['expsr2dv_biases'][1]:.6f}")
-    print(f" Blue: {rgb_QEs[2]:.5f}, {synth_RGB_dark_current[2]:.9f}, {gain_params['expsr2dv_biases'][2]:.6f}")
-    
+    print(f"\nRound {round_idx}, RMSE: {RMSE:.6f}")
+    print("(Red, Green, Blue)")
+    print(f"QEs: {rgb_QEs[0]:.5f}, {rgb_QEs[1]:.5f}, {rgb_QEs[2]:.5f}")
+    print(f"D_dark: {synth_RGB_dark_current[0]:.9f}, {synth_RGB_dark_current[1]:.9f}, {synth_RGB_dark_current[2]:.9f}")
+    print(f"expsr2dv_biases: {gain_params['expsr2dv_biases'][0]:.6f}, {gain_params['expsr2dv_biases'][1]:.6f}, {gain_params['expsr2dv_biases'][2]:.6f}")
+
     #### Do linear regression ####
     slopes, intercepts, r_squareds = [], [], []
     for ch_idx in range(num_ch):
@@ -251,16 +267,15 @@ for round_idx in range(num_rounds):
             plt.xticks([])
             # plt.ylim([0., 1.2])
             plt.title(f'{color_chs[ch_idx]}', fontsize=14)
-            plt.show()
+            plt.show(block=False)
     
-    
-    
-    ## iterate parameters
+    ## Iterate parameters
     for ch_idx in range(num_ch):
         rgb_QEs[ch_idx] *= slopes[ch_idx][0]
         synth_RGB_dark_current[ch_idx] *= slopes[ch_idx][1]
         gain_params['expsr2dv_biases'][ch_idx] = slopes[ch_idx][0] * gain_params['expsr2dv_biases'][ch_idx] + intercepts[ch_idx]
 
+plt.show(block=True)
 
 ########################### old version #################    
 """
