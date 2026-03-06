@@ -47,11 +47,11 @@ sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 num_rounds = 4
 
 ## Paths
-real_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
-radiance_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
-phys_cam_path = "../../MyDiffRecMC/models/cam_model.py"
+real_dir         = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
+radiance_path    = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
 cam_configs_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
-real_index_mask_path = "./real_index_mask.txt"
+phys_cam_path    = "../../MyDiffRecMC/models/cam_model.py"
+real_index_mask_path  = "./real_index_mask.txt"
 synth_index_mask_path = "./synth_index_mask.txt"
 # synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
 

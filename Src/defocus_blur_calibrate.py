@@ -12,6 +12,8 @@ import glob
 import os
 import rawpy
 import cv2
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import scipy
 import importlib.util
@@ -145,14 +147,29 @@ def ReadDepthFromFile(file_path: str) -> np.ndarray:
 #### Function set ends ####
 ###########################
 
+#########################
+#### Parse arguments ####
+#########################
+parser = argparse.ArgumentParser(description='defocus_blur_calibrate')
+parser.add_argument('--kernel_type', required=True, type=str, default=None, help='type of kernel in the defocus-blur layer, gaussian or uniform')
+parser.add_argument('--viz_steps', action='store_true', help='visualize step responses')
+
+args = parser.parse_args()
+kernel_type = args.kernel_type # [gaussian, uniform]
+viz_steps = args.viz_steps
+
+# kernel_type = "gaussian"
+# viz_steps = False
+
+
 ####################
 #### Parameters ####
 ####################
 # focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
 # depths = [150, 300, 600, 1000, 1500, 2000] # [mm]
-focus_dists = [150, 300, 600, 1000, 2000] # [mm]
-depths = [150, 300, 600, 1000, 2000] # [mm]
-actual_dists = [162, 312, 612, 998, 2023] # [mm]
+focus_dists  = [150, 300, 600, 1000, 2000] # [mm]
+depths       = [150, 300, 600, 1000, 2000] # [mm]
+actual_dists = [162, 312, 612,  998, 2023] # [mm]
 # end_pnts_list = [[-35, 35], [-20, 20], [-10, 10], [-7.5,7.5], [-6, 6], [-5, 5]] # [mm]
 end_pnts_list = [[-35, 35], [-15, 15], [-7.5, 7.5], [-6, 6], [-5, 5]] # [mm]
 card_w = 225 # [mm]
@@ -176,26 +193,18 @@ vignet_gain = 0.483918 # [1/1]
 hFOV = hFOV = 55.7 * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 
+## Optimization
+if (kernel_type == "gaussian"):
+    learning_rate = 1.0
+elif (kernel_type == "uniform"):
+    learning_rate = 1.0
+
 ## Paths
 real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
 synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
 phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
 # synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
 
-
-#########################
-#### Parse arguments ####
-#########################
-parser = argparse.ArgumentParser(description='defocus_blur_calibrate')
-parser.add_argument('--kernel_type', required=True, type=str, default=None, help='type of kernel in the defocus-blur layer')
-parser.add_argument('--viz_steps', action='store_true', help='visualize step responses')
-
-# args = parser.parse_args()
-# kernel_type = args.kernel_type
-# viz_steps = args.viz_steps
-
-kernel_type = "gaussian"
-viz_steps = False
 
 ######################
 ######## MAIN ########
@@ -246,7 +255,7 @@ phys_cam.artifact_switches = {
 ## Initial values of parameters for iterative calibration 
 gain_params['defocus_gain'] = 1.0
 round_start = 0
-num_rounds = 5
+num_rounds = 7
 
 ## debug, after calibration
 # gain_params['defocus_gain'] = 0.8
@@ -299,7 +308,7 @@ for round_idx in range(round_start, round_start + num_rounds):
         # for depth_idx in [2]: # debug
             
             depth = depths[depth_idx]
-            print(f"Round {round_idx} / {num_rounds}: focus_dist = {focus_dist:04d} mm , depth = {depth:04d} mm")
+            print(f"Round {round_idx} / {num_rounds - 1}: focus_dist = {focus_dist:04d} mm , depth = {depth:04d} mm")
             
             ## Read and convert image to GRAY image
             # Real
@@ -432,7 +441,7 @@ for round_idx in range(round_start, round_start + num_rounds):
                 # synth_defocus_Ds[depth_idx, focus_dist_idx] = (x_10 - x_90) / px_to_lengths[depth_idx]
                 synth_defocus_Ds[depth_idx, focus_dist_idx] = (x_10 - x_90)
             
-            if (viz_steps):
+            if (viz_steps and (round_idx == 0 or round_idx == round_start + num_rounds - 1)):
                 # plt.scatter(x_coord, y_coord,s=10)        
                 plt.plot(x_coord, y_coord, label=f"d={actual_dists[depth_idx]} mm")
             
@@ -442,7 +451,7 @@ for round_idx in range(round_start, round_start + num_rounds):
             
         
         #### viz ####
-        if (viz_steps):
+        if (viz_steps and (round_idx == 0 or round_idx == round_start + num_rounds - 1)):
             plt.xlim(end_pnts_list[focus_dist_idx])
             # plt.xlim([-6, 6])
             plt.title(f'{("real" if (round_idx == 0) else "synth")}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
@@ -473,9 +482,9 @@ for round_idx in range(round_start, round_start + num_rounds):
             for focus_dist_idx in range(real_defocus_Ds.shape[1]):
                 print(f"{real_defocus_Ds[depth_idx, focus_dist_idx]: .3f}", end="\t")
             
-            print("")
+            print()
         
-        print("")
+        print()
 
         real_defocus_Ds = real_defocus_Ds[~np.eye(real_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
         
@@ -485,18 +494,19 @@ for round_idx in range(round_start, round_start + num_rounds):
             for focus_dist_idx in range(synth_defocus_Ds.shape[1]):
                 print(f"{synth_defocus_Ds[depth_idx, focus_dist_idx]: .3f}", end="\t")
             
-            print("")
-        print("")
+            print()
+        print()
 
         synth_defocus_Ds = synth_defocus_Ds[~np.eye(synth_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
         mean_err_rate = np.mean(np.abs(synth_defocus_Ds - real_defocus_Ds) / real_defocus_Ds)
         print(f"Round {round_idx}, mean error rate: {(mean_err_rate * 100.0): .6f} %")
         print(f"defocus_gain: {gain_params['defocus_gain']:.6f}")
         print()
-        new_defocus_gain = np.mean(real_defocus_Ds / synth_defocus_Ds)
-        gain_params['defocus_gain'] *= new_defocus_gain
+        ratios = real_defocus_Ds / synth_defocus_Ds
+        new_defocus_gain = np.mean(ratios[np.isfinite(ratios)])
+        gain_params['defocus_gain'] *= (new_defocus_gain * learning_rate)
 
-
+plt.show(block=True)
 
 ####### old version ########
 """
