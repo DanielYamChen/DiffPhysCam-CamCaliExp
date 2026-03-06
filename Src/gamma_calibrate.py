@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 
 
 ###########################
-#### static parameters ####
+#### Static parameters ####
 ###########################
 ## Paths
 img_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"

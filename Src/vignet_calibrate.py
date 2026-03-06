@@ -16,6 +16,7 @@ matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from math import pi
+import json
 
 '''
 x = (j - (img_w - 1)/2) / img_w * L;
@@ -24,15 +25,22 @@ y = (i - (img_h - 1) / 2) / img_w * L;
 Out_ij = In_ij * (1 - G_vignet * (1 - cos(atan(sqrt(x^2 + y^2) / f))^4))
 '''
 ###########################
-#### static parameters ####
+#### Static parameters ####
 ###########################
-focal_length = 5 # [mm]
-hFOV = 55.7 * pi / 180.0 # [rad]
-sensor_width = 2 * focal_length * np.tan(hFOV / 2)
-tol = 0.04
-
 ## Paths
 png_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/VIGNET_PNG/"
+phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+
+tol = 0.04
+
+## Lens parameters (Arducam LN042 5mm lens)
+with open(phys_cam_model_params_path) as json_file:
+    cam_params = json.load(json_file)
+
+focal_length = cam_params["focal_length"] * 1000.0 # [mm]
+hFOV = cam_params["hFOV"] * pi / 180.0 # [rad]
+sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [mm]
+
 
 #########################
 #### Parse arguments ####

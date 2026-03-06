@@ -20,6 +20,7 @@ import importlib.util
 import sys
 import torch
 from math import pi
+import json
 
 #############################
 #### Function set starts ####
@@ -155,7 +156,7 @@ parser.add_argument('--kernel_type', required=True, type=str, default=None, help
 parser.add_argument('--viz_steps', action='store_true', help='visualize step responses')
 
 args = parser.parse_args()
-kernel_type = args.kernel_type # [gaussian, uniform]
+kernel_type = args.kernel_type # ["gaussian", "uniform"]
 viz_steps = args.viz_steps
 
 # kernel_type = "gaussian"
@@ -187,12 +188,6 @@ pixel_size = 3.45e-6 # [m]
 near_clip = 0.01 # [m]
 far_clip = 100 # [m]
 
-vignet_gain = 0.483918 # [1/1]
-
-## lens parameters (Arducam LN042 5mm lens)
-hFOV = hFOV = 55.7 * pi / 180.0 # [rad]
-sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
-
 ## Optimization
 if (kernel_type == "gaussian"):
     learning_rate = 1.0
@@ -203,7 +198,16 @@ elif (kernel_type == "uniform"):
 real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
 synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
 phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
+phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
 # synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
+
+## Lens parameters (Arducam LN042 5mm lens)
+with open(phys_cam_model_params_path) as json_file:
+    cam_params = json.load(json_file)
+
+vignet_gain = cam_params["gain_params"]["vignet_gain"] # [1/1]
+hFOV = cam_params['hFOV'] * pi / 180.0 # [rad]
+sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 
 
 ######################
@@ -255,7 +259,7 @@ phys_cam.artifact_switches = {
 ## Initial values of parameters for iterative calibration 
 gain_params['defocus_gain'] = 1.0
 round_start = 0
-num_rounds = 7
+num_rounds = 5
 
 ## debug, after calibration
 # gain_params['defocus_gain'] = 0.8
@@ -499,8 +503,8 @@ for round_idx in range(round_start, round_start + num_rounds):
 
         synth_defocus_Ds = synth_defocus_Ds[~np.eye(synth_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
         mean_err_rate = np.mean(np.abs(synth_defocus_Ds - real_defocus_Ds) / real_defocus_Ds)
-        print(f"Round {round_idx}, mean error rate: {(mean_err_rate * 100.0): .6f} %")
-        print(f"defocus_gain: {gain_params['defocus_gain']:.6f}")
+        print(f"Round {round_idx}, kernel type: {kernel_type}, defocus_gain: {gain_params['defocus_gain']:.6f}")
+        print(f"mean error rate: {(mean_err_rate * 100.0): .6f} %")
         print()
         ratios = real_defocus_Ds / synth_defocus_Ds
         new_defocus_gain = np.mean(ratios[np.isfinite(ratios)])

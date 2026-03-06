@@ -11,29 +11,63 @@ import glob
 import os
 import rawpy
 import cv2
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import scipy
 from sklearn.linear_model import LinearRegression
+import argparse
+import json
 
+#########################
+#### Parse arguments ####
+#########################
+parser = argparse.ArgumentParser(description='vignet_calibrate')
+parser.add_argument('--viz_result', action='store_true', help='visualize result')
+
+args = parser.parse_args()
+viz_result = args.viz_result
+
+####################
+#### Parameters ####
+####################
+
+#### Paths
+real_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/NOISE_PNG/"
+noise_index_mask_path = "./noise_index_mask.txt"
+phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+
+#### General parameters ####
 sound_duration = 0.5  # seconds
 sound_freq = 440  # Hz
 
-#### static parameters ####
+saturation_thres = 0.98
+
 num_area = 6
 color_chs = ['(a) Red', '(b) Green', '(c) Blue']
 num_ch = len(color_chs)
-real_area_px_mapping = np.loadtxt("./noise_index_mask.txt", dtype=int, delimiter=',')
+
+#### Derived parameters ####
+real_area_px_mapping = np.loadtxt(noise_index_mask_path, dtype=int, delimiter=',')
 # QEs = [0.4453, 0.5621, 0.4713]
-saturation_thres = 0.98
-expsr2dv_biases = np.array([0.033242, 0.049619, 0.096618])
+
+with open(phys_cam_model_params_path) as json_file:
+    cam_params = json.load(json_file)
+
+expsr2dv_biases = cam_params["gain_params"]["expsr2dv_biases"]
+gamma = cam_params["gain_params"]["expsr2dv_gamma"] * np.ones(3, dtype=float)
+# gamma = [1.20407, 1.32903, 1.07102]
+
 # expsr2dv_biases = np.array([0., 0., 0.])
 # expsr2dv_biases *= 65535.0
 # saturation_thres *= 65535.0
 
-#### argument parameters ####
-real_dir = "../Data/Real/NOISE_PNG/"
+######################
+######## MAIN ########
+######################
 
 png_paths = glob.glob(os.path.join(real_dir, "*.png"))
+assert (len(png_paths) > 0), f"No png photos found in {real_dir}"
 png_names = []
 for png_path in png_paths:
     png_names.append(png_path.split(os.sep)[-1])
@@ -60,7 +94,6 @@ for png_name in [png_names[0]]: # test, N_040_ISO_0_t_0256
     real_img = cv2.cvtColor(real_img, cv2.COLOR_BGR2RGB) / 65535.0
     real_img_flat = real_img.reshape(-1, 3)
     
-    
     # real_area_RGB_means = np.zeros((num_ch, num_area), dtype=float)
     # synth_area_RGB_means = np.zeros((num_ch, num_area), dtype=float)
     
@@ -84,9 +117,6 @@ for png_name in [png_names[0]]: # test, N_040_ISO_0_t_0256
 Xs = np.vstack(Xs)
 Ys = np.vstack(Ys)
 
-# gamma = [1.20407, 1.32903, 1.07102]
-gamma = [1.0, 1.0, 1.0]
-
 
 slopes, intercepts, r_squareds = [], [], []
 for ch_idx in range(num_ch):
@@ -108,27 +138,33 @@ intercepts = np.hstack(intercepts)
 noise_gains = np.sqrt(slopes)
 sigma_reads = np.sqrt(intercepts)
 
-print(f"noise_gains={noise_gains}")
-print(f"sigma_reads={sigma_reads}")
+print()
+print(f"noise_gains = {noise_gains[0]: .8f},{noise_gains[1]: .8f},{noise_gains[2]: .8f}")
+print(f"sigma_reads = {sigma_reads[0]: .5e},{sigma_reads[1]: .5e},{sigma_reads[2]: .5e}")
+print()
 
 #### viz ####
-ch_idx = 1
-fontsize = 15
-plt.figure(dpi=200)
-plt.scatter(Xs[:, ch_idx], np.power(Ys[:, ch_idx], 1/gamma[0]), s=3*fontsize)
-plt.plot(
-    Xs[:, ch_idx],
-    slopes[ch_idx] * Xs[:, ch_idx] + intercepts[ch_idx],
-    color='black'
-)
-# plt.ylim([0, 8e-8])
-plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
-plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
-plt.xticks(fontsize=fontsize)
-plt.yticks(fontsize=fontsize)
-# plt.yaxis.offsetText.set_fontsize(fontsize)
-plt.show()
+if (viz_result):
+    for ch_idx in range(num_ch):
+        # ch_idx = 1 # debug
+        fontsize = 15
+        plt.figure(dpi=200)
+        plt.title(f'{color_chs[ch_idx]}', fontsize=fontsize)
+        plt.scatter(Xs[:, ch_idx], np.power(Ys[:, ch_idx], 1/gamma[0]), s=3*fontsize)
+        plt.plot(
+            Xs[:, ch_idx],
+            slopes[ch_idx] * Xs[:, ch_idx] + intercepts[ch_idx],
+            color='black'
+        )
+        # plt.ylim([0, 8e-8])
+        plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
+        plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
+        plt.xticks(fontsize=fontsize)
+        plt.yticks(fontsize=fontsize)
+        # plt.yaxis.offsetText.set_fontsize(fontsize)
+        plt.show(block=False)
 
+plt.show(block=True)
 
 # slope, intercept, r_squared, _, _ = scipy.stats.linregress(
 #     synth_area_weighted_RGB_means, real_area_RGB_means_flat

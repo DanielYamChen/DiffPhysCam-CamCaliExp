@@ -38,19 +38,17 @@ img_h = 1536 # [px]
 focal_length = 0.005 # [m]
 pixel_size = 3.45e-6 # [m]
 
-vignet_gain = 0.483918 # [1/1]
-
-## lens parameters (Arducam LN042 5mm lens)
+## Lens parameters (Arducam LN042 5mm lens)
 hFOV = 55.7 * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 
 num_rounds = 4
 
 ## Paths
-real_dir         = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
+real_dir         = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/" # real photo path
 radiance_path    = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
-cam_configs_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
-phys_cam_path    = "../../MyDiffRecMC/models/cam_model.py"
+phys_cam_path    = "../../MyDiffRecMC/models/cam_model.py" # phys_cam model path
+phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
 real_index_mask_path  = "./real_index_mask.txt"
 synth_index_mask_path = "./synth_index_mask.txt"
 # synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
@@ -59,6 +57,10 @@ synth_index_mask_path = "./synth_index_mask.txt"
 num_ch = len(color_chs)
 real_area_px_mapping = np.loadtxt(real_index_mask_path, dtype=int, delimiter=',')
 synth_area_px_mapping = np.loadtxt(synth_index_mask_path, dtype=int, delimiter=',')
+with open(phys_cam_model_params_path) as json_file:
+    cam_params = json.load(json_file)
+
+vignet_gain = cam_params["gain_params"]["vignet_gain"]
 
 ######################
 ######## MAIN ########
@@ -104,15 +106,10 @@ phys_cam.artifact_switches = {
     "expsr2dv": True,
 }
 
-## read synthetic radiance
+## Read synthetic radiance
 radiance = cv2.imread(radiance_path, cv2.IMREAD_UNCHANGED)
 radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
 radiance = radiance.astype(float) / np.iinfo(radiance.dtype).max
-
-## read camera configurations
-with open(cam_configs_path) as json_file:
-    cam_configs_dict = json.load(json_file)
-
 
 # [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
 # cam_ctrl_params = [4.0, 0.256, 100, 0.005, 0.]  # debug
