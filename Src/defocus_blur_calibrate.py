@@ -154,10 +154,12 @@ def ReadDepthFromFile(file_path: str) -> np.ndarray:
 parser = argparse.ArgumentParser(description='defocus_blur_calibrate')
 parser.add_argument('--kernel_type', required=True, type=str, default=None, help='type of kernel in the defocus-blur layer, gaussian or uniform')
 parser.add_argument('--viz_steps', action='store_true', help='visualize step responses')
+parser.add_argument('--save_output', action='store_true')
 
 args = parser.parse_args()
 kernel_type = args.kernel_type # ["gaussian", "uniform"]
 viz_steps = args.viz_steps
+save_output = args.save_output
 
 # kernel_type = "gaussian"
 # viz_steps = False
@@ -166,6 +168,14 @@ viz_steps = args.viz_steps
 ####################
 #### Parameters ####
 ####################
+#### Paths
+real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
+synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
+phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
+phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+out_img_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Output/DEFOCUS_OUTPUT_PNG/"
+# synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
+
 # focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
 # depths = [150, 300, 600, 1000, 1500, 2000] # [mm]
 focus_dists  = [150, 300, 600, 1000, 2000] # [mm]
@@ -188,20 +198,13 @@ pixel_size = 3.45e-6 # [m]
 near_clip = 0.01 # [m]
 far_clip = 100 # [m]
 
-## Optimization
+#### Optimization
 if (kernel_type == "gaussian"):
     learning_rate = 1.0
 elif (kernel_type == "uniform"):
     learning_rate = 1.0
 
-## Paths
-real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
-synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
-phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
-phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
-# synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
-
-## Lens parameters (Arducam LN042 5mm lens)
+#### Lens parameters (Arducam LN042 5mm lens)
 with open(phys_cam_model_params_path) as json_file:
     cam_params = json.load(json_file)
 
@@ -257,14 +260,14 @@ phys_cam.artifact_switches = {
 }
 
 ## Initial values of parameters for iterative calibration 
-gain_params['defocus_gain'] = 1.0
-round_start = 0
-num_rounds = 5
+# gain_params['defocus_gain'] = 1.0
+# round_start = 0
+# num_rounds = 5
 
 ## debug, after calibration
-# gain_params['defocus_gain'] = 0.8
-# round_start = 1
-# num_rounds = 1
+gain_params['defocus_gain'] = 0.8
+round_start = 1
+num_rounds = 1
 
 real_defocus_Ds = np.zeros((len(depths), len(focus_dists)), dtype=float)
 
@@ -389,6 +392,10 @@ for round_idx in range(round_start, round_start + num_rounds):
                           ROI_x[depth_idx][0] // shrink_factor: ROI_x[depth_idx][1] // shrink_factor]
                 img = cv2.flip(cv2.flip(img, 0), 1)
 
+                if (save_output and round_idx == round_start + num_rounds - 1):
+                    save_img_name = os.path.join(out_img_dir, f"U_{focus_dist:04d}_d_{depth:04d}_synth.png")
+                    assert(cv2.imwrite(save_img_name, (img * 65535.0).astype(np.uint16))), f"Cannot save {save_img_name} ..."
+
             ROI_h, ROI_w = img.shape
             for row_idx in range(ROI_h):
             # for row_idx in [1530]: # debug
@@ -458,7 +465,7 @@ for round_idx in range(round_start, round_start + num_rounds):
         if (viz_steps and (round_idx == 0 or round_idx == round_start + num_rounds - 1)):
             plt.xlim(end_pnts_list[focus_dist_idx])
             # plt.xlim([-6, 6])
-            plt.title(f'{("real" if (round_idx == 0) else "synth")}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
+            plt.title(f'{("Real" if (round_idx == 0) else "Synth")}, U = {actual_dists[focus_dist_idx]} mm', fontsize=fig_font_size)
             
             plt.xlabel('aligned pixel position [mm]', fontsize=fig_font_size)
             plt.ylabel('relative intensity', fontsize=fig_font_size)
@@ -507,8 +514,8 @@ for round_idx in range(round_start, round_start + num_rounds):
         print(f"mean error rate: {(mean_err_rate * 100.0): .6f} %")
         print()
         ratios = real_defocus_Ds / synth_defocus_Ds
-        new_defocus_gain = np.mean(ratios[np.isfinite(ratios)])
-        gain_params['defocus_gain'] *= (new_defocus_gain * learning_rate)
+        defocus_gain_scale = np.mean(ratios[np.isfinite(ratios)])
+        gain_params['defocus_gain'] *= (defocus_gain_scale * learning_rate)
 
 plt.show(block=True)
 
