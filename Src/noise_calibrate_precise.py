@@ -35,7 +35,7 @@ viz_result = args.viz_result
 #### Paths
 real_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/NOISE_PNG/"
 noise_index_mask_path = "./noise_index_mask.txt"
-phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+phys_cam_model_params_path = "../phys_cam_model_params_defocus_gaussian.json" # phys_cam model parameters path
 
 #### General parameters ####
 sound_duration = 0.5  # seconds
