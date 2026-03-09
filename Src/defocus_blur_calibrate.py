@@ -172,8 +172,8 @@ save_output = args.save_output
 real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
 synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
 phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
-phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
-out_img_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Output/DEFOCUS_OUTPUT_PNG/"
+phys_cam_model_params_path = f"../phys_cam_model_params_defocus_{kernel_type}.json" # phys_cam model parameters path
+out_img_dir = f"../../DiffPhysCam_Data/CameraCalibrateExp_Output/DEFOCUS_{kernel_type.upper()}_OUTPUT_PNG/"
 # synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
 
 # focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
@@ -212,6 +212,7 @@ vignet_gain = cam_params["gain_params"]["vignet_gain"] # [1/1]
 hFOV = cam_params['hFOV'] * pi / 180.0 # [rad]
 sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
 
+max_CoC = cam_params["gain_params"]["max_CoC"] # [px]
 
 ######################
 ######## MAIN ########
@@ -235,7 +236,7 @@ gain_params = {
     'expsr2dv_biases': [0., 0., 0.],
     'expsr2dv_gamma': 0.,
     'expsr2dv_crf_type': 'linear',
-    'max_CoC': 21,
+    'max_CoC': max_CoC,
 }
 
 noise_params = {
@@ -260,14 +261,15 @@ phys_cam.artifact_switches = {
 }
 
 ## Initial values of parameters for iterative calibration 
-# gain_params['defocus_gain'] = 1.0
-# round_start = 0
-# num_rounds = 5
+gain_params['defocus_gain'] = 1.0
+round_start = 0
+num_rounds = 5
 
-## debug, after calibration
-gain_params['defocus_gain'] = 0.8
-round_start = 1
-num_rounds = 1
+## Debug, after calibration
+# gain_params['defocus_gain'] = cam_params["gain_params"]["defocus_gain"]
+# round_start = 0
+# num_rounds = 2
+
 
 real_defocus_Ds = np.zeros((len(depths), len(focus_dists)), dtype=float)
 
@@ -320,15 +322,15 @@ for round_idx in range(round_start, round_start + num_rounds):
             ## Read and convert image to GRAY image
             # Real
             if (round_idx == 0):
-                img_name = "U_" + str(focus_dist).zfill(4) + "_d_" + str(depth).zfill(4) + "_crop.png"
+                img_name = f"U_{focus_dist:04d}_d_{depth:04d}_crop.png"
                 img = cv2.imread(real_photo_dir + img_name, cv2.IMREAD_UNCHANGED)
                 assert (img is not None), f"cannot read {real_photo_dir + img_name}"
                 img = img.astype(np.float32) / np.iinfo(img.dtype).max
                 
             ## Synth
             else:
-                img_name = "radiance_d_" + str(depth).zfill(4) + ".png"
-                depth_map_name = "depth_d_" + str(depth).zfill(4) + ".bin"
+                img_name = f"radiance_d_{depth:04d}.png"
+                depth_map_name = f"depth_d_{depth:04d}.bin"
                 
                 ## read synthetic radiance and depth map
                 radiance = cv2.imread(synth_img_dir + img_name, cv2.IMREAD_UNCHANGED)
@@ -393,8 +395,12 @@ for round_idx in range(round_start, round_start + num_rounds):
                 img = cv2.flip(cv2.flip(img, 0), 1)
 
                 if (save_output and round_idx == round_start + num_rounds - 1):
-                    save_img_name = os.path.join(out_img_dir, f"U_{focus_dist:04d}_d_{depth:04d}_synth.png")
-                    assert(cv2.imwrite(save_img_name, (img * 65535.0).astype(np.uint16))), f"Cannot save {save_img_name} ..."
+                    save_img_name = f"U_{focus_dist:04d}_d_{depth:04d}"
+                    save_img_path = os.path.join(out_img_dir, f"{kernel_type}_{save_img_name}.png")
+                    photo_size = cv2.imread(real_photo_dir + save_img_name + "_crop.png", cv2.IMREAD_UNCHANGED).shape[:2]
+                    save_img = cv2.resize(img, (photo_size[1], photo_size[0]), interpolation=cv2.INTER_LINEAR)
+                    save_img = (save_img * 65535.0).astype(np.uint16)
+                    assert(cv2.imwrite(save_img_path, save_img)), f"Cannot save {save_img_path} ..."
 
             ROI_h, ROI_w = img.shape
             for row_idx in range(ROI_h):
@@ -508,14 +514,16 @@ for round_idx in range(round_start, round_start + num_rounds):
             print()
         print()
 
-        synth_defocus_Ds = synth_defocus_Ds[~np.eye(synth_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
-        mean_err_rate = np.mean(np.abs(synth_defocus_Ds - real_defocus_Ds) / real_defocus_Ds)
-        print(f"Round {round_idx}, kernel type: {kernel_type}, defocus_gain: {gain_params['defocus_gain']:.6f}")
-        print(f"mean error rate: {(mean_err_rate * 100.0): .6f} %")
-        print()
-        ratios = real_defocus_Ds / synth_defocus_Ds
-        defocus_gain_scale = np.mean(ratios[np.isfinite(ratios)])
-        gain_params['defocus_gain'] *= (defocus_gain_scale * learning_rate)
+        ## Calculate mean error rate and defocus gain scale factor
+        if (round_start == 0):
+            synth_defocus_Ds = synth_defocus_Ds[~np.eye(synth_defocus_Ds.shape[0], dtype=bool)].reshape(-1)
+            mean_err_rate = np.mean(np.abs(synth_defocus_Ds - real_defocus_Ds) / real_defocus_Ds)
+            print(f"Round {round_idx}, kernel type: {kernel_type}, defocus_gain: {gain_params['defocus_gain']:.6f}")
+            print(f"mean error rate: {(mean_err_rate * 100.0): .6f} %")
+            print()
+            ratios = np.divide(real_defocus_Ds, synth_defocus_Ds, out=np.full_like(real_defocus_Ds, np.inf), where=(synth_defocus_Ds != 0))
+            defocus_gain_scale = np.mean(ratios[np.isfinite(ratios)])
+            gain_params['defocus_gain'] *= (defocus_gain_scale * learning_rate)
 
 plt.show(block=True)
 

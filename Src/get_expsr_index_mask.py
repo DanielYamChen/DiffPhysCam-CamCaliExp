@@ -19,8 +19,8 @@ from sklearn.linear_model import RANSACRegressor
 from sklearn.metrics import pairwise_distances
 from itertools import permutations
 
-# cond = "real"
-cond = "synth"
+cond = "synth_and_real"
+cond = "noise"
 
 mask_name = "index_mask"
 sample_name = "sample.png"
@@ -312,8 +312,8 @@ def FillColor(image_path, contours, show_idx=False):  # Default fill color is re
 #### Main ####
 ##############
 #### get and save block-index-mapping array ####
+### old code
 """
-## old code
 output_img, num_blocks = SegmentByBlackAndFillColor(cond + "_" + sample_name, show_idx=False)  # Cyan fill
 # plt.imshow(output_img)
 print(f'number of blocks = {num_blocks}')
@@ -331,81 +331,82 @@ idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
 # np.savetxt(cond + "_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
 """
 
-"""
-#### get and save noted block-index-mask image
-synth_centers, synth_contours, synth_num_blocks = SegmentByBlack("./synth_" + sample_name, 1)
-real_centers, real_contours, real_num_blocks = SegmentByBlack("./real_" + sample_name, 10)
+if (cond == "synth_and_real"):
+    #### get and save noted block-index-mask image
+    synth_centers, synth_contours, synth_num_blocks = SegmentByBlack("./synth_" + sample_name, 1)
+    real_centers, real_contours, real_num_blocks = SegmentByBlack("./real_" + sample_name, 10)
 
-# new_real_indices = match_relative_positions(synth_centers, real_centers)
-# new_real_indices, trans = register_2d_points(synth_centers, real_centers)
-# new_real_indices, trans, best_inliers = ransac_transform(synth_centers, real_centers)
-# affine, inliers, new_real_indices = GetAffine(synth_centers, real_centers)
-# best_inliers = len(inliers[0])
+    # new_real_indices = match_relative_positions(synth_centers, real_centers)
+    # new_real_indices, trans = register_2d_points(synth_centers, real_centers)
+    # new_real_indices, trans, best_inliers = ransac_transform(synth_centers, real_centers)
+    # affine, inliers, new_real_indices = GetAffine(synth_centers, real_centers)
+    # best_inliers = len(inliers[0])
 
-real_to_synth_idx_map = np.loadtxt("./real_to_synth_idx_map.csv", dtype=int)
-real_to_synth_idx_map = real_to_synth_idx_map - 1
-
-
-# print(f"number of inliers = {best_inliers}")
-
-real_contours = Reorder(real_contours, real_to_synth_idx_map)
-
-noted_synth_output_img, _ = FillColor("./synth_" + sample_name, synth_contours, show_idx=True)  # Cyan fill
-cv2.imwrite("noted_synth_" + mask_name + ".png", cv2.cvtColor(noted_synth_output_img, cv2.COLOR_RGB2BGR))
-noted_real_output_img, _ = FillColor("./real_" + sample_name, real_contours, show_idx=True)  # Cyan fill
-cv2.imwrite("noted_real_" + mask_name + ".png", cv2.cvtColor(noted_real_output_img, cv2.COLOR_RGB2BGR))
+    real_to_synth_idx_map = np.loadtxt("./real_to_synth_idx_map.csv", dtype=int)
+    real_to_synth_idx_map = real_to_synth_idx_map - 1
 
 
-#### save synth block-index-mapping array
-synth_output, _ = FillColor("./synth_" + sample_name, synth_contours, show_idx=False)
-plt.imshow(synth_output)
-plt.show()
+    # print(f"number of inliers = {best_inliers}")
 
-## build area_index to pixel index mapping
-synth_output = synth_output[:, :, 0].reshape(-1)
-idx_px_mapping = list()
-for px_idx in range(len(synth_output)):
-    if (synth_output[px_idx] > 0):
-        idx_px_mapping.append([synth_output[px_idx], px_idx])
+    real_contours = Reorder(real_contours, real_to_synth_idx_map)
 
-idx_px_mapping = np.vstack(idx_px_mapping)
-idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
-np.savetxt("synth_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
+    noted_synth_output_img, _ = FillColor("./synth_" + sample_name, synth_contours, show_idx=True)  # Cyan fill
+    cv2.imwrite("noted_synth_" + mask_name + ".png", cv2.cvtColor(noted_synth_output_img, cv2.COLOR_RGB2BGR))
+    noted_real_output_img, _ = FillColor("./real_" + sample_name, real_contours, show_idx=True)  # Cyan fill
+    cv2.imwrite("noted_real_" + mask_name + ".png", cv2.cvtColor(noted_real_output_img, cv2.COLOR_RGB2BGR))
 
 
-#### save real block-index-mapping array
-real_output, _ = FillColor("./real_" + sample_name, real_contours, show_idx=False)
-plt.imshow(real_output)
-plt.show()
+    #### save synth block-index-mapping array
+    synth_output, _ = FillColor("./synth_" + sample_name, synth_contours, show_idx=False)
+    plt.imshow(synth_output)
+    plt.show()
 
-## build area_index to pixel index mapping
-real_output = real_output[:, :, 0].reshape(-1)
-idx_px_mapping = list()
-for px_idx in range(len(real_output)):
-    if (real_output[px_idx] > 0):
-        idx_px_mapping.append([real_output[px_idx], px_idx])
+    ## build area_index to pixel index mapping
+    synth_output = synth_output[:, :, 0].reshape(-1)
+    idx_px_mapping = list()
+    for px_idx in range(len(synth_output)):
+        if (synth_output[px_idx] > 0):
+            idx_px_mapping.append([synth_output[px_idx], px_idx])
 
-idx_px_mapping = np.vstack(idx_px_mapping)
-idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
-np.savetxt("real_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
-"""
+    idx_px_mapping = np.vstack(idx_px_mapping)
+    idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
+    np.savetxt("synth_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
 
-noise_centers, noise_contours, noise_num_blocks = SegmentByGreen("./noise_" + sample_name, 10)
-noted_noise_output_img, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=True)  # Cyan fill
-cv2.imwrite("noted_noise_" + mask_name + ".png", cv2.cvtColor(noted_noise_output_img, cv2.COLOR_RGB2BGR))
 
-#### save noise-test block-index-mapping array
-noise_output, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=False)
-plt.imshow(noise_output)
-plt.show()
+    #### save real block-index-mapping array
+    real_output, _ = FillColor("./real_" + sample_name, real_contours, show_idx=False)
+    plt.imshow(real_output)
+    plt.show()
 
-## build area_index to pixel index mapping
-noise_output = noise_output[:, :, 0].reshape(-1)
-idx_px_mapping = list()
-for px_idx in range(len(noise_output)):
-    if (noise_output[px_idx] > 0):
-        idx_px_mapping.append([noise_output[px_idx], px_idx])
+    ## build area_index to pixel index mapping
+    real_output = real_output[:, :, 0].reshape(-1)
+    idx_px_mapping = list()
+    for px_idx in range(len(real_output)):
+        if (real_output[px_idx] > 0):
+            idx_px_mapping.append([real_output[px_idx], px_idx])
 
-idx_px_mapping = np.vstack(idx_px_mapping)
-idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
-np.savetxt("noise_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
+    idx_px_mapping = np.vstack(idx_px_mapping)
+    idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
+    np.savetxt("real_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
+
+
+elif (cond == "noise"):
+    noise_centers, noise_contours, noise_num_blocks = SegmentByGreen("./noise_" + sample_name, 10)
+    noted_noise_output_img, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=True)  # Cyan fill
+    cv2.imwrite("noted_noise_" + mask_name + ".png", cv2.cvtColor(noted_noise_output_img, cv2.COLOR_RGB2BGR))
+
+    #### save noise-test block-index-mapping array
+    noise_output, _ = FillColor("./noise_" + sample_name, noise_contours, show_idx=False)
+    plt.imshow(noise_output)
+    plt.show()
+
+    ## build area_index to pixel index mapping
+    noise_output = noise_output[:, :, 0].reshape(-1)
+    idx_px_mapping = list()
+    for px_idx in range(len(noise_output)):
+        if (noise_output[px_idx] > 0):
+            idx_px_mapping.append([noise_output[px_idx], px_idx])
+
+    idx_px_mapping = np.vstack(idx_px_mapping)
+    idx_px_mapping = idx_px_mapping[idx_px_mapping[:, 0].argsort()]
+    np.savetxt("noise_" + mask_name + ".txt", idx_px_mapping, fmt="%d", delimiter=',')
