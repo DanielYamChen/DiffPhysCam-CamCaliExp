@@ -59,8 +59,8 @@ def ReadDepthFromFile(file_path):
 
 #### Parse arguments ####
 parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
-parser.add_argument('--cond', required=True, type=str, default="", help="which condition to run, ex: expsr_cali")
-parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run, ex: gaussian or uniform")
+parser.add_argument('--cond', required=True, type=str, default="", help="which condition to run: expsr_cali")
+parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
 
 args = parser.parse_args()
 cond = args.cond
