@@ -5,10 +5,10 @@ Get output of the calibrated physics-based camera
 
 @author: Bo-Hsun Chen
 """
-
+import os
+os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 import numpy as np
 import glob
-import os
 import rawpy
 import cv2
 import matplotlib.pyplot as plt
@@ -58,13 +58,15 @@ def ReadDepthFromFile(file_path):
 ############################
 
 #### Parse arguments ####
-parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
-parser.add_argument('--cond', required=True, type=str, default="", help="which condition to run: expsr_cali")
-parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
+# parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
+# parser.add_argument('--cond', required=True, type=str, default="", help="which condition to run: expsr_cali, SimScene01, SimScene02, SimScene03")
+# parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
 
-args = parser.parse_args()
-cond = args.cond
-defocus_type = args.defocus_type
+# args = parser.parse_args()
+# cond = args.cond
+# defocus_type = args.defocus_type
+cond = "SimRealScene01"
+defocus_type = "gaussian"
 
 #### Paths ####
 phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
@@ -84,9 +86,9 @@ near_clip = 0.005 # [m]
 
 # cond = "expsr_cali"
 # cond = "defocus_cali"
-# cond = "sim_scene_01"
-# cond = "sim_scene_02"
-# cond = "sim_scene_03"
+# cond = "SimScene01"
+# cond = "SimScene02"
+# cond = "SimScene03"
 # cond = "sim_experiment"
 
 if (cond in ["expsr_cali", "defocus_cali"]):
@@ -106,7 +108,7 @@ if (cond in ["expsr_cali", "defocus_cali"]):
     max_scene_light = 1800 * 0.10 / np.sum((scene_center - nominal_light_center_posi)**2) # [lux = lumen/m^2]
 
 
-elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
+elif (cond in ["SimScene01", "SimScene02", "SimScene03"]):
     
     img_h = 768
     img_w = 1024
@@ -115,12 +117,14 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
 
     max_scene_light = 400
     
-    radiance_dir = f"../Data/Synth/{cond.upper()}/"
-    cam_trnsfrm_table_path = "/home/bohsun/UW_Madison/Research/MyDiffRecMC/sim_cam_trnsfrm_table.json"
-    dst_trnsfrms_and_configs_dir = "/home/bohsun/UW_Madison/Research/MyDiffRecMC/data/sim_scenes/"
+    radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
+    src_defocus_tensor_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/defocus_matrices_gaussian_wo_ground/"
+    src_depth_map_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/depth_maps_wo_ground/"
+    # cam_trnsfrm_table_path = "../../MyDiffRecMC/Src/sim_cam_trnsfrm_table.json"
+    # dst_trnsfrms_and_configs_dir = "/../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/"
     # dst_img_dir = "../Data/Synth/Debug/"
-    dst_img_dir = f"../Data/Synth/{cond.upper()}/"
-    dst_defocus_tensor_dir = "/home/bohsun/UW_Madison/Research/MyDiffRecMC/data/sim_scenes/defocus_matrices_wo_ground_3/"
+    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/imgs_wo_ground/"
+    
     
     ## procedure options
     generate_img = 1
@@ -131,6 +135,29 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
     save_configs_json = 0
     
     viz = 0
+    
+    far_clip = 100 # [m]
+
+elif (cond in ["SimRealScene01"]):
+    
+    img_h = 768
+    img_w = 1024
+    depth_map_h = 768
+    depth_map_w = 1024
+
+    max_scene_light = 1470 * 0.6
+    
+    radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
+    cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_train_wo_ground.json"
+    src_defocus_tensor_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/defocus_matrices_gaussian_wo_ground/"
+    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/imgs_wo_ground/"
+    
+    bgd_color = np.array([85 / 255.0, 85 / 255.0, 85 / 255.0], dtype=np.float32)
+    bgd_color_tol = 2 / 255.0
+    
+    
+    viz = 0
+    save_imgs = 1
     
     far_clip = 100 # [m]
 
@@ -189,17 +216,29 @@ noise_params = cam_params["noise_params"]
 noise_params["noise_gains"] = noise_amp * np.array(noise_params["noise_gains"], dtype=float)
 noise_params["STD_reads"] = noise_amp * np.array(noise_params["STD_reads"], dtype=float)
 
-## lens parameters (Arducam LN042 5mm lens)
-focal_length = cam_params["focal_length"] # [m]
-hFOV = cam_params["hFOV"] * pi / 180.0 # [rad]
+if (cond in ["SimRealScene01"]):
+    focal_length = 0.00572951691782118 # [m]
+    hFOV = 1.1278099154119037 # [rad]
+    
+    rgb_QEs[0] *= 0.993019
+    rgb_QEs[1] *= 0.910688
+    rgb_QEs[2] *= 0.857432
+
+else:
+    ## lens parameters (Arducam LN042 5mm lens)
+    focal_length = cam_params["focal_length"] # [m]
+    hFOV = cam_params["hFOV"] * pi / 180.0 # [rad]
+
 sensor_width = 2 * focal_length * np.tan(hFOV / 2) # [m]
+
+
 
 phys_cam.BuildVignetMask(sensor_width, focal_length) 
 phys_cam.artifact_switches = {
     "vignetting":   True,
     "defocus_blur": True,
     "aggregate":    True,
-    "add_noise":    True,
+    "add_noise":    False if (cond in ["SimRealScene01"]) else True,
     "expsr2dv":     True,
 }
 
@@ -303,15 +342,16 @@ if (cond == "expsr_cali"):
         )), "Failed to save to dst_img_dir + 'Cropped/crop_' + img_name"
 
 
-elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
+elif (cond in ["SimScene01", "SimScene02", "SimScene03"]):
     
     # radius = 2.65 * 1.414 # [m]
     radius = 0.88 * 1.414 # [m]
     
-    if (cond in ["sim_scene_01", "sim_scene_03"]):
+    if (cond in ["SimScene01", "SimScene03"]):
         sun_azis = ["000", "090", "180"] # [deg]
         sun_polar = "045" # [deg]
-    elif (cond in ["sim_scene_02"]):
+    
+    elif (cond in ["SimScene02"]):
         sun_azis = ["045", "135", "315"] # [deg]
         sun_polar = "082" # [deg]
         
@@ -364,16 +404,16 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
         num_azi_angles_list[polar_idx] * len(focus_dist_dicts[polar_idx]) for polar_idx in range(num_polar_angles)
     ])
     num_gt_imgs *= len(sun_azis) * len(expsr_times)
-    #### build cam transform dict
-    with open(cam_trnsfrm_table_path) as json_file:
-        cam_trnsfrm_table = json.load(json_file)
+    #### Build cam transform dict
+    # with open(cam_trnsfrm_table_path) as json_file:
+    #     cam_trnsfrm_table = json.load(json_file)
     
-    cam_trnsfrm_dict = {}
-    for key, value in cam_trnsfrm_table.items():
-        if (not isinstance(value, int)):
-            cam_trnsfrm_dict[value["name"]] = value["trnsfrm"]
+    # cam_trnsfrm_dict = {}
+    # for key, value in cam_trnsfrm_table.items():
+    #     if (not isinstance(value, int)):
+    #         cam_trnsfrm_dict[value["name"]] = value["trnsfrm"]
         
-    del cam_trnsfrm_table
+    # del cam_trnsfrm_table
     
     trnsfrms_and_configs_all = []
     img_name_prefixes = []
@@ -389,9 +429,13 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
             
             azi_str = str(360 * (azi_idx) // num_azi_angles).zfill(3)
             
-            depth_map_name = f"depth_polar_{polar_str}_azi_{azi_str}.bin"
+            depth_map_name = f"depth_polar_{polar_str}_azi_{azi_str}.exr"
             if (generate_img):
-                depth_map = ReadDepthFromFile(radiance_dir + depth_map_name) # [m]
+                depth_map = cv2.imread(os.path.join(src_depth_map_dir, depth_map_name), cv2.IMREAD_UNCHANGED)
+                if depth_map is None:
+                    print(f"Skipped reading {os.path.join(src_depth_map_dir, depth_map_name)}")
+                    continue
+
                 depth_map[depth_map < near_clip] = 0.
                 depth_map[depth_map > far_clip] = 0.
                 depth_map = depth_map / 1
@@ -400,31 +444,48 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                 
             
             for focus_dist_key, focus_dist_value in focus_dist_dicts[polar_idx].items():
-                defocus_tensor_name = f"polar_{polar_str}_azi_{azi_str}_U_{focus_dist_key}.npz"
+                defocus_mtrx_name = f"polar_{polar_str}_azi_{azi_str}_U_{focus_dist_key}.npz"
                 if (generate_img):
-                    defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(
-                        depth_map,
-                        {
-                            "focal_length": focal_length,
-                            # "focus_dist": focus_dist_value,
-                            "focus_dist": focus_dist_value/1,
-                            "aperture_num": aperture_nums[polar_idx]
-                        },
+                    # defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(
+                    #     depth_map,
+                    #     {
+                    #         "focal_length": focal_length,
+                    #         # "focus_dist": focus_dist_value,
+                    #         "focus_dist": focus_dist_value/1,
+                    #         "aperture_num": aperture_nums[polar_idx]
+                    #     },
+                    # )
+                    # if (save_defocus_tensor):
+                    #     np.savez_compressed(
+                    #         os.path.join(dst_defocus_tensor_dir, defocus_tensor_name),
+                    #         indices=defocus_tensor.indices().numpy(),
+                    #         values=defocus_tensor.values().numpy(),
+                    #         shape=defocus_tensor.shape,
+                    #     )
+                    # pass
+
+                    defocus_tensor_path = os.path.join(src_defocus_tensor_dir, defocus_mtrx_name)
+                    try:
+                        loaded_data = np.load(defocus_tensor_path)
+
+                    except FileNotFoundError:
+                        # defocus_mtrxs = None
+                        # break
+                        assert False, f"defocus tensor not found: {defocus_tensor_path}"
+
+                    # print(f"takes {np.round(time.time() - t_start, 4)} sec to load a parse_tensor dict")
+                    defocus_mtrx = torch.sparse_coo_tensor(
+                        torch.tensor(loaded_data['indices']),
+                        torch.tensor(loaded_data['values']),
+                        tuple(loaded_data['shape']),
                     )
-                    if (save_defocus_tensor):
-                        np.savez_compressed(
-                            os.path.join(dst_defocus_tensor_dir, defocus_tensor_name),
-                            indices=defocus_tensor.indices().numpy(),
-                            values=defocus_tensor.values().numpy(),
-                            shape=defocus_tensor.shape,
-                        )
-                    pass
+
                 pass
 
                 for sun_azi in sun_azis:
                 # for sun_azi in ["000"]: # debug
                     
-                    ## read synthetic radiance and depth map
+                    ## Read synthetic radiance and depth map
                     if (generate_img):
                         radiance_name = f"radiance_sun_{sun_azi}_polar_{polar_str}_azi_{azi_str}.png"
                         radiance = cv2.imread(radiance_dir + radiance_name, cv2.IMREAD_UNCHANGED)
@@ -450,10 +511,11 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                         if (generate_img):
                             img = phys_cam(
                                 torch.tensor(radiance).unsqueeze(0).to(device),
-                                [defocus_tensor.to(device)],
+                                [defocus_mtrx.to(device)],
                                 torch.tensor([cam_ctrl_params], dtype=torch.float32),
                                 depth_map_h, depth_map_w,
                             )[0].detach().cpu().numpy()
+
                             img = np.concatenate((img, np.ones((img.shape[0], img.shape[1], 1), dtype=float)), axis=2)
                             img[depth_map < 1e-6, 0:4] = 0
                             
@@ -472,15 +534,15 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                         if (viz):
                             print(img_name[:-4])
                             
-                        trnsfrms_and_configs_all.append({
-                            "img_name": img_name,
-                            "trnsfrm": cam_trnsfrm_dict[f"polar_{polar_str}_azi_{azi_str}"],
-                            "cam_ctrl_params": cam_ctrl_params,
-                            "defocus_mtrx_name": defocus_tensor_name[:-4],
-                            "envmap_name": f"envmap_{sun_azi}_{sun_polar}_nvDiffRec",
-                        })
+                        # trnsfrms_and_configs_all.append({
+                        #     "img_name": img_name,
+                        #     "trnsfrm": cam_trnsfrm_dict[f"polar_{polar_str}_azi_{azi_str}"],
+                        #     "cam_ctrl_params": cam_ctrl_params,
+                        #     "defocus_mtrx_name": defocus_tensor_name[:-4],
+                        #     "envmap_name": f"envmap_{sun_azi}_{sun_polar}_nvDiffRec",
+                        # })
                         
-                        ## save output image
+                        ## Save output image
                         if (generate_img and save_imgs):
                             img = np.round(img * 65535.0).astype(np.uint16)
                             assert(cv2.imwrite(
@@ -489,7 +551,7 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                             )), f"failed to save to {dst_img_dir + img_name}"
                         pass
                         
-                        ## print log
+                        ## Print log
                         if ((img_idx + 1) % 10 == 0 or img_idx == 0):
                             print(f"g.t. Img [{img_idx+1}/{num_gt_imgs}] created")
                         
@@ -539,8 +601,99 @@ elif (cond in ["sim_scene_01", "sim_scene_02", "sim_scene_03"]):
                 json.dump(trnsfrms_and_configs_json, outfile, indent=4)
             
         pass
-    
 
+elif (cond in ["SimRealScene01"]):
+        
+    #### Build cam transform dict
+    with open(cam_config_table_path) as json_file:
+        cam_trnsfrm_table = json.load(json_file)
+    
+    cam_trnsfrm_dict = {}
+    cam_trnsfrm_dict = cam_trnsfrm_table["frames"]
+        
+    del cam_trnsfrm_table
+    
+    img_idx = 0
+    for img_idx_str in cam_trnsfrm_dict:
+    # for img_idx_str in ["100"]: # debug
+        cam_config = cam_trnsfrm_dict[img_idx_str]
+        
+        #### Read radiance
+        radiance_name = cam_config["img_name"][:-11] + ".png"
+        radiance = cv2.imread(radiance_dir + radiance_name, cv2.IMREAD_UNCHANGED)
+        assert(radiance is not None), f"failed to read {radiance_dir + radiance_name}"
+        
+        radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGBA)
+        radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
+        if (img_h < radiance.shape[0]):
+            radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
+            
+        ## Remove over-exposed pixels
+        radiance[:, :, 3][cv2.cvtColor(radiance, cv2.COLOR_RGBA2GRAY) > 0.99] = 0.
+        
+        ## Remove background
+        bgd_mask = np.all(
+            (bgd_color - bgd_color_tol < radiance[:, :, 0:3]) & (radiance[:, :, 0:3] < bgd_color + bgd_color_tol),
+            axis=2
+        )
+        radiance[:, :, 3][bgd_mask] = 0.
+        
+        ## Zero RGB where alpha is zero
+        radiance[:, :, 0:3][radiance[:, :, 3] < 1e-6] = 0.
+        mask = np.copy(radiance[:, :, 3])
+        radiance = cv2.cvtColor(radiance, cv2.COLOR_RGBA2RGB)
+        
+        #### Read defocus matrix
+        defocus_mtrx_name = cam_config["defocus_mtrx_name"] + ".npz"
+        
+        defocus_tensor_path = os.path.join(src_defocus_tensor_dir, defocus_mtrx_name)
+        try:
+            loaded_data = np.load(defocus_tensor_path)
+
+        except FileNotFoundError:
+            assert False, f"defocus tensor not found: {defocus_tensor_path}"
+
+        defocus_mtrx = torch.sparse_coo_tensor(
+            torch.tensor(loaded_data['indices']),
+            torch.tensor(loaded_data['values']),
+            tuple(loaded_data['shape']),
+        )
+    
+        # cam_ctrl_params: [aperture_num [1/1], exposure time [sec], ISO [%], focal length [m], focus distance [m]]
+        
+        img = phys_cam(
+            torch.tensor(radiance).unsqueeze(0).to(device),
+            [defocus_mtrx.to(device)],
+            torch.tensor([cam_config["cam_ctrl_params"]], dtype=torch.float32),
+            depth_map_h, depth_map_w,
+        )[0].detach().cpu().numpy()
+
+        img = np.concatenate((img, np.ones((img.shape[0], img.shape[1], 1), dtype=float)), axis=2)
+        img[mask < 1e-6, 0:4] = 0
+        
+        if (viz):
+            plt.figure(dpi=fig_dpi)
+            plt.imshow(img)
+            plt.show()
+        pass
+            
+        img_name = cam_config["img_name"]
+            
+        if (save_imgs):
+            img = np.round(img * 65535.0).astype(np.uint16)
+            assert(cv2.imwrite(
+                os.path.join(dst_img_dir, img_name),
+                cv2.cvtColor(img, cv2.COLOR_RGBA2BGRA),
+            )), f"failed to save to {dst_img_dir + img_name}"
+        pass
+        
+        ## Print log
+        if ((img_idx + 1) % 10 == 0 or img_idx == 0):
+            print(f"g.t. Img [{img_idx+1}/{len(cam_trnsfrm_dict)}] created")
+        
+        img_idx += 1
+    
+    
 elif (cond == "sim_experiment"):
 
     radiance_paths = glob.glob(os.path.join(radiance_dir, "*.png"))
