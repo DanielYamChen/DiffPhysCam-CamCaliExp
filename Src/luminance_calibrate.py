@@ -52,5 +52,5 @@ for img_idx in range(len(img_paths)):
 print(f"mean red ratio: {np.mean(red_ratios):.6f}")
 print(f"mean green ratio: {np.mean(green_ratios):.6f}")
 print(f"mean blue ratio: {np.mean(blue_ratios):.6f}")
-
+print(f"mean gray ratio: {0.299 * np.mean(red_ratios) + 0.587 * np.mean(green_ratios) + 0.114 * np.mean(blue_ratios)}")
     

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-For any OS operations or others
+Move and rename files from Chrono output to the destination folder for images generated from Chrono
 
-@author: bohsun
+@author: Bo-Hsun Chen
 """
 
 import os
@@ -24,8 +24,8 @@ def move_and_rename_files(src_folder, dst_folder, file_name_ext):
             frame_files.sort(key=lambda x: int(x.split('_')[1].split('.')[0]))
             
             # Find the last second frame file
-            if len(frame_files) >= 2:
-                second_last_frame_file = frame_files[-2]
+            if len(frame_files) >= 3:
+                second_last_frame_file = frame_files[-3]
                 new_file_name = sub_folder + file_name_ext
                 
                 # Define source and destination paths for the file
@@ -40,7 +40,7 @@ def move_and_rename_files(src_folder, dst_folder, file_name_ext):
                 print(f"Not enough frame files in {sub_folder_path} to perform the operation.")
                 
 # Example usage:
-src_folder = "/home/bohsun/UW_Madison/Research/build_chrono_internal/bin/SENSOR_OUTPUT/LunarGbuffers/DepthMap/"
-dst_folder = "/home/bohsun/UW_Madison/Research/SynthDataset_Default/DisparityMapLeft/BIN/"
-file_name_ext = ".bin"
+src_folder = "/home/bohsun/UW_Madison/Research/chrono_wisc_bohsun/build_chrono_wisc_bohsun/bin/LuminanceCali_RealScene01/Cam/"
+dst_folder = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/radiances_wo_ground/"
+file_name_ext = ".png"
 move_and_rename_files(src_folder, dst_folder, file_name_ext)

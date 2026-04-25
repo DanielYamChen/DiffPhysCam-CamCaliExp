@@ -65,7 +65,7 @@ def ReadDepthFromFile(file_path):
 # args = parser.parse_args()
 # cond = args.cond
 # defocus_type = args.defocus_type
-cond = "SimRealScene01"
+cond = "SimExperiment"
 defocus_type = "gaussian"
 
 #### Paths ####
@@ -96,7 +96,7 @@ if (cond in ["expsr_cali", "defocus_cali"]):
     radiance_dir           = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/"
     expsr_cam_configs_path = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/expsr_calibrate_table.json"
     dst_img_dir            = "../../DiffPhysCam_Data/CameraCalibrateExp_Output/EXPSR_OUTPUT_PNG/"
-
+    
     img_h = 1536
     img_w = 2048
     depth_map_h = 1536 // 2
@@ -145,7 +145,7 @@ elif (cond in ["SimRealScene01"]):
     depth_map_h = 768
     depth_map_w = 1024
 
-    max_scene_light = 1470 * 0.6
+    max_scene_light = 1470 * 0.6 * 0.866758
     
     radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
     cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_train_wo_ground.json"
@@ -162,21 +162,27 @@ elif (cond in ["SimRealScene01"]):
     far_clip = 100 # [m]
 
 
-elif (cond in ["sim_experiment"]):
+elif (cond in ["SimExperiment"]):
     
     img_h = 768
     img_w = 1024
     depth_map_h = 768
     depth_map_w = 1024
 
-    max_scene_light = 20000 * 0.10 / np.sum(np.array([0.825, 0., 0.825])**2) # [lux = lumen/m^2]
+    max_scene_light = 1470 * 0.6 * 0.866758
     
-    radiance_dir = "../Data/Synth/SimExperiment/Radiance/"
-    depth_dir = "../Data/Synth/SimExperiment/Depth/"
-    dst_img_dir = "../Data/Synth/SimExperiment/Img/"
+    src_radiance_dir      = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances/"
+    src_depth_dir         = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/depth_maps/"
+    dst_img_dir           = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/imgs/"
+    dst_defocus_D_map_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/defocus_maps/"
+    # src_radiance_dir = "/home/bohsun/Downloads/SimExperiment/Radiance/"
+    # src_depth_dir = "/home/bohsun/Downloads/SimExperiment/Depth/"
+    # dst_img_dir = "/home/bohsun/Downloads/SimExperiment/imgs/"
+    # dst_defocus_D_map_dir = "/home/bohsun/Downloads/SimExperiment/defocus_maps/"
     
     ## saving switches
     save_imgs = 1
+    save_defocus_D_map = 1
     add_annotate = 1
     
     viz_img = 0
@@ -191,7 +197,7 @@ elif (cond in ["sim_experiment"]):
     txt_posi_y0 = 30
     txt_posi_dy = 35
     
-    far_clip = 1e4 # [m]
+    far_clip = 1e5 # [m]
 
 
 
@@ -216,13 +222,13 @@ noise_params = cam_params["noise_params"]
 noise_params["noise_gains"] = noise_amp * np.array(noise_params["noise_gains"], dtype=float)
 noise_params["STD_reads"] = noise_amp * np.array(noise_params["STD_reads"], dtype=float)
 
-if (cond in ["SimRealScene01"]):
+if (cond in ["SimRealScene01", "SimExperiment"]):
     focal_length = 0.00572951691782118 # [m]
     hFOV = 1.1278099154119037 # [rad]
     
-    rgb_QEs[0] *= 0.993019
-    rgb_QEs[1] *= 0.910688
-    rgb_QEs[2] *= 0.857432
+    # rgb_QEs[0] *= 0.993019
+    # rgb_QEs[1] *= 0.910688
+    # rgb_QEs[2] *= 0.857432
 
 else:
     ## lens parameters (Arducam LN042 5mm lens)
@@ -629,7 +635,7 @@ elif (cond in ["SimRealScene01"]):
             radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
             
         ## Remove over-exposed pixels
-        radiance[:, :, 3][cv2.cvtColor(radiance, cv2.COLOR_RGBA2GRAY) > 0.99] = 0.
+        # radiance[:, :, 3][cv2.cvtColor(radiance, cv2.COLOR_RGBA2GRAY) > 0.99] = 0.
         
         ## Remove background
         bgd_mask = np.all(
@@ -694,29 +700,38 @@ elif (cond in ["SimRealScene01"]):
         img_idx += 1
     
     
-elif (cond == "sim_experiment"):
+elif (cond == "SimExperiment"):
 
-    radiance_paths = glob.glob(os.path.join(radiance_dir, "*.png"))
+    radiance_paths = glob.glob(os.path.join(src_radiance_dir, "*.png"))
+    assert (len(radiance_paths) > 0), f"Not find any images in {os.path.join(src_radiance_dir, '*.png')}"
     radiance_paths.sort(key=lambda x: int(x.split('_')[-1][:-4]))
     
     num_imgs = len(radiance_paths) + 90 * 2
     out_img_idx = 0
+    changed_max_scene_light = False
     for radiance_path_idx in range(len(radiance_paths)):
     # for radiance_path_idx in range(361, 391): # debug
-    # for radiance_path_idx in [0]: # debug
+    # for radiance_path_idx in [185]: # debug
+        if ((changed_max_scene_light == False) and (radiance_path_idx >= 360)):
+            phys_cam.SetModelParameters(sensor_width, pixel_size, 0.4 * max_scene_light, rgb_QEs, gain_params, noise_params)
+            changed_max_scene_light = True
+    
         radiance_path = radiance_paths[radiance_path_idx]
-        img_name = ('_').join(radiance_path.split(os.sep)[-1].split('_')[1:])
+        img_name = radiance_path.split(os.sep)[-1]
         img_idx = int(img_name.split('_')[-1][:-4])
         
         ## read synthetic radiance and depth map
-        radiance = cv2.imread(radiance_dir + "radiance_" + img_name, cv2.IMREAD_UNCHANGED)
-        assert (radiance is not None), f"failed to read {radiance_dir + 'radiance_' + img_name}"
+        radiance = cv2.imread(os.path.join(src_radiance_dir, img_name), cv2.IMREAD_UNCHANGED)
+        assert (radiance is not None), f"failed to read {os.path.join(src_radiance_dir, img_name)}"
         radiance = cv2.cvtColor(radiance, cv2.COLOR_BGRA2RGB)
         radiance = radiance.astype(np.float32) / np.iinfo(radiance.dtype).max
-        if (img_h < radiance.shape[0]):
+        if (radiance.shape[0] > img_h):
             radiance = cv2.resize(radiance, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
         
-        depth_map = ReadDepthFromFile(depth_dir + "depth_" + img_name[:-4] + ".bin") # [m]
+        # depth_map = ReadDepthFromFile(src_depth_dir + img_name[:-4] + ".bin") # [m]
+        depth_map = cv2.imread(os.path.join(src_depth_dir, img_name[:-4] + ".exr"), cv2.IMREAD_UNCHANGED) # [m]
+        assert (depth_map is not None), f"failed to read {os.path.join(src_depth_dir, img_name[:-4] + '.exr')}"
+        depth_map = cv2.flip(depth_map, 0)
         
         depth_map[depth_map < near_clip] = 0.
         depth_map[depth_map > far_clip] = 0.
@@ -724,7 +739,7 @@ elif (cond == "sim_experiment"):
         if (depth_map_h < depth_map.shape[0]):
             depth_map = cv2.resize(depth_map, (depth_map_w, depth_map_h), interpolation=cv2.INTER_NEAREST)
         
-        #### camera control parameter policy ####
+        #### Script of camera control parameter policy ####
         # at Frame 185, focus_dist: 0.5 m to 2.0 m, taking 45 frames
         # at Frame 185, focus_dist: 2.0 m to 0.5 m, taking 45 frames
         # at Frame 500, focus_dist: 0.3 m to 1.8 m, taking 45 frames
@@ -820,7 +835,7 @@ elif (cond == "sim_experiment"):
             for key in ["aperture_num", "expsr_time", "ISO", "focal_length", "focus_dist"]:
                 cam_ctrl_params.append(cam_config[key])
             
-            defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(depth_map, cam_config)
+            defocus_tensor, defocus_D_map = phys_cam.GetSparseTensor(depth_map, cam_config, kernel_type=defocus_type,)
             # defocus_D_map = defocus_D_map.astype(float) / gain_params["max_CoC"]
             # defocus_D_map = cv2.resize(defocus_D_map, (img_w, img_h), cv2.INTER_LINEAR)
             
@@ -830,6 +845,7 @@ elif (cond == "sim_experiment"):
                 torch.tensor([cam_ctrl_params], dtype=torch.float32),
                 depth_map_h, depth_map_w,
             )[0].detach().cpu().numpy()
+            img[depth_map < near_clip, :] = 0.
             
             if (add_annotate):
                 txts = [
@@ -862,7 +878,7 @@ elif (cond == "sim_experiment"):
                 plt.colorbar(orientation='horizontal', pad=0.01, shrink=0.70)
                 plt.show()
             
-            ## save output image
+            ## Save output image
             if (save_imgs):
                 img = np.round(img * 65535.0).astype(np.uint16)
                 dst_img_path = os.path.join(dst_img_dir, f"img_frame_{str(out_img_idx)}.png")
@@ -871,7 +887,15 @@ elif (cond == "sim_experiment"):
                     cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
                 )), f"failed to save to {dst_img_path}"
             
-            ## print log
+            if (save_defocus_D_map):
+                defocus_D_map = defocus_D_map.astype(float) / gain_params["max_CoC"]
+                defocus_D_map_path = os.path.join(dst_defocus_D_map_dir, f"defocus_frame_{str(out_img_idx)}.png")
+                assert(cv2.imwrite(
+                    defocus_D_map_path,
+                    cv2.cvtColor((defocus_D_map * 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
+                )), f"Failed to save {defocus_D_map_path}"
+            
+            ## Print log
             if ((out_img_idx + 1) % 10 == 0 or out_img_idx == 0):
                 print(f"g.t. Img [{out_img_idx+1}/{num_imgs}] created")
             
