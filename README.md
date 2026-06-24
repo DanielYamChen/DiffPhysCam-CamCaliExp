@@ -9,7 +9,7 @@ The other GitHub repository for this paper is here: [DiffPhysCam-NovelViewSynthe
 This repository aims to reproduces the results in *Sec. III-B: Calibration methods* and *Sec. V: SIMULATION OF AGV IN VIRTUAL ENVIRONMENT* in the paper.
 
 ## Dataset
-Please download the dataset and the output results from [HuggingFace](https://huggingface.co/datasets/DanielYamChen/DiffPhysCam-Data) (we will also have a backup in Zenodo) and arrange the folder structure on your machine as follows:
+Please download the folder named `DiffPhysCam_Data` of the dataset and the output results from [HuggingFace](https://huggingface.co/datasets/DanielYamChen/DiffPhysCam_Data) (we will also have a backup in Zenodo) and arrange the folder structure on your machine as follows:
 ```
 ├─ DiffPhysCam-CamCaliExp/
 │  └─ Src/
@@ -19,7 +19,7 @@ Please download the dataset and the output results from [HuggingFace](https://hu
 │  ├─ train.py
 │  └─ test.py
 │
-└─ DiffPhysCam-Data/
+└─ DiffPhysCam_Data/
    ├─ CameraCalibrateExp_Data/
    ├─ CameraCalibrateExp_Output/
    ├─ NovelViewSynthesis_Data/
@@ -31,13 +31,14 @@ Please download the dataset and the output results from [HuggingFace](https://hu
 
 This project was tested using Anaconda3. Crucial packages and their versions to install are listed below.
 
-* Python
-* pytorch
-* torchvision
-* cudatoolkit
-* nvdiffrast
-* tiny-cuda-nn
-* numba (please notice that this is NOT `numba-cuda` from NVIDIA)
+* A system-wide CUDA 12.3 installed in `/usr/local/cuda-12.3`
+* Python 3.10
+* pytorch 2.10.0 (compiled with CUDA 12.8)
+* torchvision 0.25.0
+* pytorch-cuda 12.1
+* **nvdiffrast** 0.4.0
+* **tinycudann** 2.0
+* **numba** 0.64.0 (Notice: this is NOT `numba-cuda` from NVIDIA)
 
 Please refer the GitHub repo of [NVDiffRecMC](https://github.com/nvlabs/nvdiffrecmc) to see how to install the packages above.
 
@@ -46,8 +47,9 @@ Go to `Src/` folder, and run the commands below in a command line interface (CLI
 
 ### Distortion calibration
 ```
-python distort_calibrate.py
+python distort_calibrate.py [--viz_result]
 ```
+* `--viz_result` is an optional flag to draw and display the caught corners and calibration result
 
 ### Vignetting calibration
 ```
@@ -55,7 +57,7 @@ python vignet_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 5(b).
 
-* The calibrated vignetting falloff gain $G_{vignet}$ would be printed in CLI. And copy and paste this value to the `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
+* The calibrated vignetting falloff gain `G_vignet` would be printed on CLI. And copy and paste this value to the `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
 
 
 ### Defocus-blur calibration
@@ -65,16 +67,16 @@ python defocus_blur_calibrate.py --kernel_type uniform [--viz_steps] [--save_out
 ```
 * `--viz_steps` is an optional flag to generate Fig. 7.
 
-* `--save_output` is an optional flag to generate the defocused synthetic images (some examples are shown in Fig. 8), which are saved in `CameraCalibrateExp_Output/DEFOCUS_GAUSSIAN_OUTPUT_PNG/` and `CameraCalibrateExp_Output/DEFOCUS_UNIFORM_OUTPUT_PNG/` folders.
+* `--save_output` is an optional flag to generate the defocused synthetic images (some examples are shown in Fig. 8), which will be saved in `CameraCalibrateExp_Output/DEFOCUS_GAUSSIAN_OUTPUT_PNG/` and `CameraCalibrateExp_Output/DEFOCUS_UNIFORM_OUTPUT_PNG/` folders.
 
-* Copy and paste the `defocus_gain` value rounded to the first digit to `defocus_gain` in `gain_params` in `phys_cam_model_params_defocus_gaussian.json` and `phys_cam_model_params_defocus_uniform.json` (Gaussian-defocused value should go to Gaussian-defocused JSON file, and Uniform-defocused value should go to Uniform-defocused JSON file.)
+* Copy and paste the `defocus_gain` value rounded to the first digit to `defocus_gain` in `gain_params` in `phys_cam_model_params_defocus_gaussian.json` and `phys_cam_model_params_defocus_uniform.json` (Gaussian-defocused value should go to Gaussian-defocused JSON file, and Uniform-defocused value should go to Uniform-defocused JSON file, respectively.)
 
 
 ### Exposure calibration
 ```
 python expsr_sim2real_calibrate.py
 ```
-* Generate Fig. 9(a) to (c), and output the calibrated $QE$, $D_{dark}$, and $expsr2dv\_bias$ values in the CLI for the Red, Green, and Blue channels, respectively. And copy and paste the $QE$ values to `rgb_QEs`, the $D_{dark}$ values to `dark_currents` in `noise_params`, and the $expsr2dv\_bias$ values to `expsr2dv_biases` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
+* Generate Fig. 9(a) to (c), and output the calibrated $QE$, $D_{dark}$, and $expsr2dv\_bias$ values in the CLI for the Red, Green, and Blue channels, respectively. And copy and paste the `QEs` values to `rgb_QEs`, the `D_darks` values to `dark_currents` in `noise_params`, and the `expsr2dv_biases` values to `expsr2dv_biases` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
 
 
 ### Noise calibration
@@ -94,7 +96,7 @@ python motion_blur_calibrate.py [--viz_result]
 
 * `motion_blur_gain` is used in Chrono::Sensor in TODO.
 
-* Real-world experiment and calibrated synthetic results (some examples are shown in Fig. 13) are saved in `CameraCalibrateExp_Output/MOTION_OUTPUT_PNG/`
+* Calibrated synthetic results (some examples are shown in Fig. 13) are saved in `CameraCalibrateExp_Data/Synth/MOTION_PNG/Iter1`
 
 
 ### Gamma calibration
@@ -112,7 +114,7 @@ python gamma_calibrate.py --expsr_option <expsr_time, aprtr_num, ISO> [--viz_slo
 ```
 python get_calibtated_cam_output.py --cond expsr_cali --defocus_type <gaussian, uniform>
 ```
-* Generate and save the final calibrated synthetic images to `CameraCalibrateExp_Output/MOTION_OUTPUT_PNG/EXPSR_OUTPUT_PNG/`. The uncropped version of the synthetic images are in the folder, and the `crop` sub-folder contains the cropped version (some examples are shown in Fig. 14).
+* Generate and save the final calibrated synthetic images to `CameraCalibrateExp_Output/EXPSR_OUTPUT_PNG/`. The uncropped version of the synthetic images are in the folder, and the `crop` sub-folder contains the cropped version (some examples are shown in Fig. 14).
 
 ## License
 This repository is released under the **BSD 3-Clause License**, see [LICENSE](LICENSE).
