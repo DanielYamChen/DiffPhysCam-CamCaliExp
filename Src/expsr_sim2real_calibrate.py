@@ -48,7 +48,7 @@ num_rounds = 4
 real_dir         = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/" # real photo path
 radiance_path    = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
 phys_cam_path    = "../../MyDiffRecMC/models/cam_model.py" # phys_cam model path
-phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+phys_cam_model_params_path = "../phys_cam_model_params_defocus_gaussian.json" # phys_cam model parameters path
 real_index_mask_path  = "./real_index_mask.txt"
 synth_index_mask_path = "./synth_index_mask.txt"
 # synth_dir = "../Data/Synth/EXPSR_PNG/Round0_part1/"
@@ -212,8 +212,10 @@ for round_idx in range(num_rounds):
     synth_RGB_dark_signals = np.vstack(synth_RGB_dark_signals)
     
     ## calculate RMSE
-    RMSE = np.sqrt(np.mean((synth_area_RGB_means + synth_RGB_dark_signals - real_area_RGB_means)**2)) 
-    print(f"\nRound {round_idx}, RMSE: {RMSE:.6f}")
+    # RMSE = np.sqrt(np.mean((synth_area_RGB_means + synth_RGB_dark_signals - real_area_RGB_means)**2))
+    # print(f"\nRound {round_idx}, RMSE: {RMSE:.6f}")
+    
+    print("")
     print("(Red, Green, Blue)")
     print(f"QEs: {rgb_QEs[0]:.5f}, {rgb_QEs[1]:.5f}, {rgb_QEs[2]:.5f}")
     print(f"D_dark: {synth_RGB_dark_current[0]:.9f}, {synth_RGB_dark_current[1]:.9f}, {synth_RGB_dark_current[2]:.9f}")
@@ -239,12 +241,12 @@ for round_idx in range(num_rounds):
     if (round_idx == num_rounds - 1): # last round
         for ch_idx in range(num_ch):
             
-            plt.figure(dpi=200)
+            plt.figure(dpi=200, figsize=[12.8, 3.2])
             
-            plt.plot(real_area_RGB_means[:, ch_idx], label="real")
+            plt.plot(real_area_RGB_means[:, ch_idx], linewidth=1.0, label="real")
             
             ## before calibration
-            plt.plot(synth_area_RGB_means[:, ch_idx], label="synth")
+            plt.plot(synth_area_RGB_means[:, ch_idx], linewidth=1.0, label="synth")
             
             ## after calibration
             # plt.plot(
@@ -257,7 +259,7 @@ for round_idx in range(num_rounds):
             #     QEs[ch_idx] * slope * synth_area_RGB_means[ch_idx, :] + intercept
             # )
 
-            plt.legend()
+            plt.legend(fontsize=12)
             plt.xlabel("block ID", fontsize=14)
             plt.ylabel("mean digital value", fontsize=14)
             plt.yticks(fontsize=14)
@@ -265,6 +267,14 @@ for round_idx in range(num_rounds):
             # plt.ylim([0., 1.2])
             plt.title(f'{color_chs[ch_idx]}', fontsize=14)
             plt.show(block=False)
+            
+            ## Calculate mean/STD of error rates
+            real_vals = real_area_RGB_means[:, ch_idx]
+            synth_vals = synth_area_RGB_means[:, ch_idx]
+            mean_abs_err = np.mean(np.abs(synth_vals - real_vals))
+            std_abs_err = np.std(np.abs(synth_vals - real_vals))
+            print(f"mean/std abs error: {(mean_abs_err): .6f} +/- {(std_abs_err): .6f}")
+            
     
     ## Iterate parameters
     for ch_idx in range(num_ch):

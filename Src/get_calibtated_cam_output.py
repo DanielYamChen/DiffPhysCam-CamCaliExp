@@ -190,7 +190,7 @@ elif (cond in ["SimExperiment"]):
     
     ## font style
     font_scale = 1
-    font_color = (1.0, 1.0, 1.0) # (B, G, R)
+    font_color = (0.0, 0.0, 0.0) # (B, G, R)
     font_thickness = 2
     font_style = cv2.FONT_HERSHEY_SIMPLEX
     txt_posi_x = 10
@@ -845,7 +845,7 @@ elif (cond == "SimExperiment"):
                 torch.tensor([cam_ctrl_params], dtype=torch.float32),
                 depth_map_h, depth_map_w,
             )[0].detach().cpu().numpy()
-            img[depth_map < near_clip, :] = 0.
+            # img[depth_map < near_clip, :] = 0.
             
             if (add_annotate):
                 txts = [

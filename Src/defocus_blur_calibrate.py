@@ -163,6 +163,7 @@ save_output = args.save_output
 
 # kernel_type = "gaussian"
 # viz_steps = False
+# save_output = False
 
 
 ####################
@@ -366,6 +367,7 @@ for round_idx in range(round_start, round_start + num_rounds):
                     depth_map,
                     cam_config,
                     kernel_type,
+                    remove_bound=False,
                 )
                 with torch.no_grad():
                     img = phys_cam(

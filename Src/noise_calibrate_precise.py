@@ -22,11 +22,13 @@ import json
 #########################
 #### Parse arguments ####
 #########################
-parser = argparse.ArgumentParser(description='vignet_calibrate')
+parser = argparse.ArgumentParser(description='noise_calibrate_precise')
 parser.add_argument('--viz_result', action='store_true', help='visualize result')
 
 args = parser.parse_args()
 viz_result = args.viz_result
+
+# viz_result = True
 
 ####################
 #### Parameters ####

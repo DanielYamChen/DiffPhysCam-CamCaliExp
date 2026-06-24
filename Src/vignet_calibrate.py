@@ -29,7 +29,7 @@ Out_ij = In_ij * (1 - G_vignet * (1 - cos(atan(sqrt(x^2 + y^2) / f))^4))
 ###########################
 ## Paths
 png_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/VIGNET_PNG/"
-phys_cam_model_params_path = "../phys_cam_model_params.json" # phys_cam model parameters path
+phys_cam_model_params_path = "../phys_cam_model_params_defocus_gaussian.json" # phys_cam model parameters path
 
 tol = 0.04
 
@@ -145,6 +145,8 @@ Y = 1.0 - Y
 reg = LinearRegression(fit_intercept=True).fit(X, Y)
 print(f"G_vignet = {reg.coef_[0]:.6f}")
 print(f"R^2 = {reg.score(X, Y):.6f}")
+rmse = np.sqrt(np.mean((Y - reg.coef_[0] * X.reshape(-1)) ** 2))
+print(f"RMSE: {rmse:.6f}")
 
 # plt.figure(dpi=200)
 # plt.plot(theta, X)
