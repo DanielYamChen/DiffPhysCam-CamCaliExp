@@ -264,7 +264,7 @@ phys_cam.artifact_switches = {
 ## Initial values of parameters for iterative calibration 
 gain_params['defocus_gain'] = 1.0
 round_start = 0
-num_rounds = 5
+num_rounds = 4 
 
 ## Debug, after calibration
 # gain_params['defocus_gain'] = cam_params["gain_params"]["defocus_gain"]

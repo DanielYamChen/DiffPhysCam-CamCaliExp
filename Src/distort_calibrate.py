@@ -15,6 +15,17 @@ import os
 import matplotlib
 matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
+import argparse
+
+
+#########################
+#### Parse arguments ####
+#########################
+parser = argparse.ArgumentParser(description='distort_calibrate')
+parser.add_argument('--viz_result', action='store_true', help='visualize result')
+
+args = parser.parse_args()
+viz_result = args.viz_result
 
 ###########################
 #### Static parameters ####
@@ -128,12 +139,13 @@ for png_path_idx in range(len(png_paths)):
             criteria
         )
         img_pnts_set.append(corners2)
-     
+        
         # Draw and display the corners
-        plt.figure(dpi=200)
-        cv2.drawChessboardCorners(img, (num_rows, num_cols), corners2, ret)
-        plt.imshow(img)
-        plt.show(block=False)
+        if (viz_result):
+            plt.figure(dpi=200)
+            cv2.drawChessboardCorners(img, (num_rows, num_cols), corners2, ret)
+            plt.imshow(img)
+            plt.show(block=False)
         
     else:
         print(f"Img [{png_path_idx+1}/{len(png_paths)}] does not find pattern")
@@ -162,9 +174,10 @@ x, y, w, h = roi
 mask[y : y+h, x : x+w] = True
 undistort_img *= mask
 
-plt.figure(dpi=200)
-plt.imshow(undistort_img)
-plt.show(block=True)
+if (viz_result):
+    plt.figure(dpi=200)
+    plt.imshow(undistort_img)
+    plt.show(block=True)
 
 
 

@@ -218,7 +218,7 @@ for round_idx in range(num_rounds):
     print("")
     print("(Red, Green, Blue)")
     print(f"QEs: {rgb_QEs[0]:.5f}, {rgb_QEs[1]:.5f}, {rgb_QEs[2]:.5f}")
-    print(f"D_dark: {synth_RGB_dark_current[0]:.9f}, {synth_RGB_dark_current[1]:.9f}, {synth_RGB_dark_current[2]:.9f}")
+    print(f"D_darks: {synth_RGB_dark_current[0]:.9f}, {synth_RGB_dark_current[1]:.9f}, {synth_RGB_dark_current[2]:.9f}")
     print(f"expsr2dv_biases: {gain_params['expsr2dv_biases'][0]:.6f}, {gain_params['expsr2dv_biases'][1]:.6f}, {gain_params['expsr2dv_biases'][2]:.6f}")
 
     #### Do linear regression ####

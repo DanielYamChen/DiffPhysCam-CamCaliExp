@@ -79,7 +79,7 @@ png_names.sort()
 Xs = [] # X = (real_area_RGB_mean - b) / ISO
 Ys = [] # Y = real_area_RGB_var / ISO**2
 # for png_name in png_names:
-for png_name in [png_names[0]]: # test, N_040_ISO_0_t_0256
+for png_name in [png_names[0]]: # test, N_040_ISO_00_t_0256
     
     aprtr_num, ISO, expsr_time = png_name[:-4].split('_')[1::2] # [1/10], [dB], [ms]
     
