@@ -1,23 +1,28 @@
 # DiffPhysCam-CamCaliExp
 This is one of the official repositories of the following paper:
 
-[**DiffPhysCam: Differentiable Physics-Based Camera Simulation for Inverse Rendering and Embodied AI**](https://arxiv.org/abs/2508.08831) (arXiv preprint)
+📄 [**DiffPhysCam: Differentiable Physics-Based Camera Simulation for Inverse Rendering and Embodied AI**](https://arxiv.org/abs/2508.08831) (arXiv preprint)
 
 The other GitHub repository for this paper is here: [DiffPhysCam-NovelViewSynthesis](https://github.com/DanielYamChen/DiffPhysCam-NovelViewSynthesis)
 
-## Scope
+---
+## 📌 Scope
+
 This repository aims to reproduces the results in *Sec. III-B: Calibration methods* and *Sec. V: SIMULATION OF AGV IN VIRTUAL ENVIRONMENT* in the paper.
 
-## Dataset
+## 🗃️ Dataset
+
 Please download the folder named `DiffPhysCam_Data` of the dataset and the output results from [HuggingFace](https://huggingface.co/datasets/DanielYamChen/DiffPhysCam_Data) (we will also have a backup in Zenodo) and arrange the folder structure on your machine as follows:
 ```
 ├─ DiffPhysCam-CamCaliExp/
 │  └─ Src/
+│  └─ ...
 │
 ├─ DiffPhysCam-NovelViewSynthesis/
 │  ├─ Src/
 │  ├─ train.py
 │  └─ test.py
+│  └─ ...
 │
 └─ DiffPhysCam_Data/
    ├─ CameraCalibrateExp_Data/
@@ -26,24 +31,30 @@ Please download the folder named `DiffPhysCam_Data` of the dataset and the outpu
    └─ NovelViewSynthesis_Output/
 ```
 
-## Installation
-* Firstly, you need to clone the other repo of this paper ([DiffPhysCam-NovelViewSynthesis](https://github.com/DanielYamChen/DiffPhysCam-NovelViewSynthesis)) as shown above, which contains the camera model structure defined in PyTorch.
+---
+
+## 📦 Required Packages
+
+Firstly, you need to clone the other repo of this paper ([DiffPhysCam-NovelViewSynthesis](https://github.com/DanielYamChen/DiffPhysCam-NovelViewSynthesis)) as shown above, which contains the camera model structure defined in PyTorch.
 
 This project was tested using Anaconda3. Crucial packages and their versions to install are listed below.
 
 * A system-wide CUDA 12.3 installed in `/usr/local/cuda-12.3`
 * Python 3.10
 * pytorch 2.10.0 (compiled with CUDA 12.8)
-* torchvision 0.25.0
-* pytorch-cuda 12.1
 * **nvdiffrast** 0.4.0
 * **tinycudann** 2.0
 * **numba** 0.64.0 (Notice: this is NOT `numba-cuda` from NVIDIA)
 
 Please refer the GitHub repo of [NVDiffRecMC](https://github.com/nvlabs/nvdiffrecmc) to see how to install the packages above.
 
-## Run for Sec. III-B Calibration methods
-Go to `Src/` folder, and run the commands below in a command line interface (CLI) to reproduce results in the paper. The following steps allow one to build the `phys_cam_model_params_defocus_<gaussian/uniform>.json`, which defines the camera model parameters, from scratch.
+The package list printed by `conda list` is also provided in [anaconda_list.txt](anaconda_list.txt) for reference.
+
+---
+
+## ▶️ Run for Sec. III-B Calibration methods
+
+Go to `Src/` folder, and run the commands below in a command line interface (CLI) to reproduce results in the paper. The following steps allow one to build the `phys_cam_model_params_defocus_{gaussian,uniform}.json`, which defines the camera model parameters, from scratch.
 
 ### Distortion calibration
 ```
@@ -57,7 +68,7 @@ python vignet_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 5(b).
 
-* The calibrated vignetting falloff gain `G_vignet` would be printed on CLI. And copy and paste this value to the `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
+* The calibrated vignetting falloff gain `G_vignet` would be printed on CLI. And copy and paste this value to the `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
 
 
 ### Defocus-blur calibration
@@ -69,6 +80,8 @@ python defocus_blur_calibrate.py --kernel_type uniform [--viz_steps] [--save_out
 
 * `--save_output` is an optional flag to generate the defocused synthetic images (some examples are shown in Fig. 8), which will be saved in `CameraCalibrateExp_Output/DEFOCUS_GAUSSIAN_OUTPUT_PNG/` and `CameraCalibrateExp_Output/DEFOCUS_UNIFORM_OUTPUT_PNG/` folders.
 
+* The dropping lengths after calibration are reported in Table I in the paper.
+
 * Copy and paste the `defocus_gain` value rounded to the first digit to `defocus_gain` in `gain_params` in `phys_cam_model_params_defocus_gaussian.json` and `phys_cam_model_params_defocus_uniform.json` (Gaussian-defocused value should go to Gaussian-defocused JSON file, and Uniform-defocused value should go to Uniform-defocused JSON file, respectively.)
 
 
@@ -76,7 +89,7 @@ python defocus_blur_calibrate.py --kernel_type uniform [--viz_steps] [--save_out
 ```
 python expsr_sim2real_calibrate.py
 ```
-* Generate Fig. 9(a) to (c), and output the calibrated $QE$, $D_{dark}$, and $expsr2dv\_bias$ values in the CLI for the Red, Green, and Blue channels, respectively. And copy and paste the `QEs` values to `rgb_QEs`, the `D_darks` values to `dark_currents` in `noise_params`, and the `expsr2dv_biases` values to `expsr2dv_biases` in `gain_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
+* Generate Fig. 9(a) to (c), and output the calibrated $QE$, $D_{dark}$, and $expsr2dv\_bias$ values in the CLI for the Red, Green, and Blue channels, respectively. And copy and paste the `QEs` values to `rgb_QEs`, the `D_darks` values to `dark_currents` in `noise_params`, and the `expsr2dv_biases` values to `expsr2dv_biases` in `gain_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
 
 
 ### Noise calibration
@@ -85,7 +98,7 @@ python noise_calibrate_precise.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 10(a) to (c).
 
-* Copy and paste the `noise_gains` values to `noise_gains` and the `sigma_reads` values to `STD_reads` in `noise_params` in `phys_cam_model_params_defocus_<gaussian/uniform>.json`.
+* Copy and paste the `noise_gains` values to `noise_gains` and the `sigma_reads` values to `STD_reads` in `noise_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
 
 
 ### Motion-blur calibration
@@ -96,12 +109,14 @@ python motion_blur_calibrate.py [--viz_result]
 
 * `motion_blur_gain` is used in Chrono::Sensor in TODO.
 
-* Calibrated synthetic results (some examples are shown in Fig. 13) are saved in `CameraCalibrateExp_Data/Synth/MOTION_PNG/Iter1`
+* Calibrated synthetic results (some examples are shown in Fig. 13) are saved in `CameraCalibrateExp_Data/Synth/MOTION_PNG/Iter1`.
+
+* The transition angles after calibration are reported in Table II in the paper.
 
 
 ### Gamma calibration
 ```
-python gamma_calibrate.py --expsr_option <expsr_time, aprtr_num, ISO> [--viz_slope_plots] [--viz_slope_hists]
+python gamma_calibrate.py --expsr_option {expsr_time, aprtr_num, ISO} [--viz_slope_plots] [--viz_slope_hists]
 ```
 * Choose `expsr_time`, `aprtr_num` or `ISO` as the control factor for varying exposure.
 
@@ -112,9 +127,20 @@ python gamma_calibrate.py --expsr_option <expsr_time, aprtr_num, ISO> [--viz_slo
 
 ### Final calibrated synthetic image demonstration
 ```
-python get_calibtated_cam_output.py --cond expsr_cali --defocus_type <gaussian, uniform>
+python get_calibtated_cam_output.py --cond expsr_cali --defocus_type {gaussian, uniform}
 ```
 * Generate and save the final calibrated synthetic images to `CameraCalibrateExp_Output/EXPSR_OUTPUT_PNG/`. The uncropped version of the synthetic images are in the folder, and the `crop` sub-folder contains the cropped version (some examples are shown in Fig. 14).
 
-## License
+---
+
+## 💬 Questions?
+
+Please raise issues here if you have any questions.
+
+Or contact through email: bchen293 at wisc dot edu.
+
+---
+
+## ⚖️ License
+
 This repository is released under the **BSD 3-Clause License**, see [LICENSE](LICENSE).

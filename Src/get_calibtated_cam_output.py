@@ -58,15 +58,19 @@ def ReadDepthFromFile(file_path):
 ############################
 
 #### Parse arguments ####
-# parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
-# parser.add_argument('--cond', required=True, type=str, default="", help="which condition to run: expsr_cali, SimScene01, SimScene02, SimScene03")
-# parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
+parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
+parser.add_argument(
+    '--cond', required=True, type=str, default="",
+    help="which condition to run: expsr_cali, SimScene01, SimScene02, SimScene03, SimExperiment"
+)
+parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
 
-# args = parser.parse_args()
-# cond = args.cond
-# defocus_type = args.defocus_type
-cond = "SimExperiment"
-defocus_type = "gaussian"
+args = parser.parse_args()
+cond = args.cond
+defocus_type = args.defocus_type
+
+# cond = "SimExperiment"
+# defocus_type = "gaussian"
 
 #### Paths ####
 phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
