@@ -57,13 +57,13 @@ The package list printed by `conda list` is also provided in [anaconda_list.txt]
 Go to `Src/` folder, and run the commands below in a command line interface (CLI) to reproduce results in the paper. The following steps allow one to build the `phys_cam_model_params_defocus_{gaussian,uniform}.json`, which defines the camera model parameters, from scratch.
 
 ### Distortion calibration
-```
+```bash
 python distort_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to draw and display the caught corners and calibration result
 
 ### Vignetting calibration
-```
+```bash
 python vignet_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 5(b).
@@ -72,7 +72,7 @@ python vignet_calibrate.py [--viz_result]
 
 
 ### Defocus-blur calibration
-```
+```bash
 python defocus_blur_calibrate.py --kernel_type gaussian [--viz_steps] [--save_output]
 python defocus_blur_calibrate.py --kernel_type uniform [--viz_steps] [--save_output]
 ```
@@ -86,14 +86,14 @@ python defocus_blur_calibrate.py --kernel_type uniform [--viz_steps] [--save_out
 
 
 ### Exposure calibration
-```
+```bash
 python expsr_sim2real_calibrate.py
 ```
 * Generate Fig. 9(a) to (c), and output the calibrated $QE$, $D_{dark}$, and $expsr2dv\_bias$ values in the CLI for the Red, Green, and Blue channels, respectively. And copy and paste the `QEs` values to `rgb_QEs`, the `D_darks` values to `dark_currents` in `noise_params`, and the `expsr2dv_biases` values to `expsr2dv_biases` in `gain_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
 
 
 ### Noise calibration
-```
+```bash
 python noise_calibrate_precise.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 10(a) to (c).
@@ -102,7 +102,7 @@ python noise_calibrate_precise.py [--viz_result]
 
 
 ### Motion-blur calibration
-```
+```bash
 python motion_blur_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 12.
@@ -115,7 +115,7 @@ python motion_blur_calibrate.py [--viz_result]
 
 
 ### Gamma calibration
-```
+```bash
 python gamma_calibrate.py --expsr_option {expsr_time, aprtr_num, ISO} [--viz_slope_plots] [--viz_slope_hists]
 ```
 * Choose `expsr_time`, `aprtr_num` or `ISO` as the control factor for varying exposure.
@@ -130,6 +130,72 @@ python gamma_calibrate.py --expsr_option {expsr_time, aprtr_num, ISO} [--viz_slo
 python get_calibtated_cam_output.py --cond expsr_cali --defocus_type {gaussian, uniform}
 ```
 * Generate and save the final calibrated synthetic images to `CameraCalibrateExp_Output/EXPSR_OUTPUT_PNG/`. The uncropped version of the synthetic images are in the folder, and the `crop` sub-folder contains the cropped version (some examples are shown in Fig. 14).
+
+
+---
+
+## ▶️ Run for Sec. V: SIMULATION OF AGV IN VIRTUAL ENVIRONMENT
+### Step 1: Download and install Project Chrono
+* Firstly, please clone/download the Project Chrono 10.0 tagged with `DiffPhysCam` from [here](https://github.com/uwsbel/chrono-wisc/tree/DiffPhysCam), which is a specific version for reproducing results in this paper.
+
+* And then, please follow the [Installation Guides](https://api.projectchrono.org/10.0.0/install_guides.html) to install Project Chrono 10.0. Notice that in the Cmake or Cmake-GUI interface, you need to enable the [Irrlicht](https://api.projectchrono.org/10.0.0/module_irrlicht_installation.html), [**Sensor**](https://api.projectchrono.org/10.0.0/module_sensor_installation.html), and [**Vehicle**](https://api.projectchrono.org/10.0.0/module_vehicle_installation.html) modules. And when using the Sensor module, you need to enable the **USE_SENSOR_NVRTC**, **USE_SENSOR_OPENEXR**, and **USE_SENSOR_OPTIX** features. Besides, please also enable **BUILD_DEMOS** to run the demo code.
+
+Code of the simulation demo is put in `chrono-wisc/src/demos/sensor/demo_SEN_HMMWV_MystVillage.cpp`. Before `make`, please edit `demo_SEN_HMMWV_MystVillage.cpp`. Please change the `env_light_dir` and `village_mesh_dir` variables to meet the path of your `DiffPhysCam_Data` folder on your machine.
+
+
+### Step 2: Run the demo C++ program
+* . After following the official instructions provided in the link above, go to the `bin` folder in your build folder, say `<your_build_folder>/bin/`, and create blank folders structured as follows,
+```
+bin/
+└─ HMMWV_MystVillage/
+   ├─ sun_090_BirdViewer/
+   ├─ sun_090_DepthCam/
+   ├─ sun_090_FrontCam/
+   ├─ sun_180_BirdViewer/
+   ├─ sun_180_DepthCam/
+   ├─ sun_180_FrontCam/
+   ├─ sun_270_BirdViewer/
+   ├─ sun_270_DepthCam/
+   └─ sun_270_FrontCam/
+```
+
+Stay in `<your_build_folder>/bin/`, and run each line of the following command and copy the output data as instructions below
+
+```bash
+./demo_SEN_HMMWV_MystVillage 256 270 7 --use_denoiser --save
+```
+* Copy `frame_0.png` to `frame_180.png` in `sun_270_BirdViewer/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/bird_viewer/`
+* Copy `frame_0.exr` to `frame_180.exr` in `sun_270_DepthCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/depth_maps/`
+* Copy `frame_0.png` to `frame_180.png` in `sun_270_FrontCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/radiances/`
+
+```bash
+./demo_SEN_HMMWV_MystVillage 256 180 7 --use_denoiser --save
+```
+* Copy `frame_181.png` to `frame_360.png` in `sun_180_BirdViewer/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/bird_viewer/`
+* Copy `frame_181.exr` to `frame_360.exr` in `sun_180_DepthCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/depth_maps/`
+* Copy `frame_181.png` to `frame_360.png` in `sun_180_FrontCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/radiances/`
+
+```bash
+./demo_SEN_HMMWV_MystVillage 256 180 1.75 --use_denoiser --save
+```
+* Copy `frame_361.png` to `frame_540.png` in `sun_180_BirdViewer/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/bird_viewer/`
+* Copy `frame_361.exr` to `frame_540.exr` in `sun_180_DepthCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/depth_maps/`
+* Copy `frame_361.png` to `frame_540.png` in `sun_180_FrontCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/radiances/`
+
+```bash
+./demo_SEN_HMMWV_MystVillage 256 090 1.75 --use_denoiser --save
+```
+* Copy `frame_541.png` to `frame_720.png` in `sun_090_BirdViewer/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/bird_viewer/`
+* Copy `frame_541.exr` to `frame_720.exr` in `sun_090_DepthCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/depth_maps/`
+* Copy `frame_541.png` to `frame_720.png` in `sun_090_FrontCam/` to `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/radiances/`
+
+
+### Step 3: Synthesize images using radiances and depth maps
+Go back to `DiffPhysCam-CamCaliExp/Src/`, and run
+```bash
+python get_calibtated_cam_output.py --cond SimExperiment --defocus_type gaussian
+```
+The synthetic images with various camera optical artifacts will be saved in `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/imgs/`.
 
 ---
 
