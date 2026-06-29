@@ -195,7 +195,7 @@ Go back to `DiffPhysCam-CamCaliExp/Src/`, and run
 ```bash
 python get_calibtated_cam_output.py --cond SimExperiment --defocus_type gaussian
 ```
-The synthetic images with various camera optical artifacts will be saved in `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/imgs/`.
+The synthetic images with various camera optical artifacts will be saved in `DiffPhysCam_Data/NovelViewSynthesis_Data/SimExperiment/imgs/`. Some examples are chronologically presented in Fig. 22.
 
 ---
 
