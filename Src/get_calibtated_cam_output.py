@@ -69,11 +69,11 @@ args = parser.parse_args()
 cond = args.cond
 defocus_type = args.defocus_type
 
-# cond = "SimExperiment"
+# cond = "SimRealScene01"
 # defocus_type = "gaussian"
 
 #### Paths ####
-phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
+phys_cam_model_path = "../../DiffPhysCam-NovelViewSynthesis/models/cam_model.py"
 phys_cam_model_params_path = f"../phys_cam_model_params_defocus_{defocus_type}.json"
 
 # focus_dists = [150, 300, 600, 1000, 1500, 2000] # [mm]
@@ -124,7 +124,7 @@ elif (cond in ["SimScene01", "SimScene02", "SimScene03"]):
     radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
     src_defocus_tensor_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/defocus_matrices_gaussian_wo_ground/"
     src_depth_map_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/depth_maps_wo_ground/"
-    # cam_trnsfrm_table_path = "../../MyDiffRecMC/Src/sim_cam_trnsfrm_table.json"
+    # cam_trnsfrm_table_path = "../../DiffPhysCam-NovelViewSynthesis/Src/sim_cam_trnsfrm_table.json"
     # dst_trnsfrms_and_configs_dir = "/../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/"
     # dst_img_dir = "../Data/Synth/Debug/"
     dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/imgs_wo_ground/"
@@ -149,12 +149,17 @@ elif (cond in ["SimRealScene01"]):
     depth_map_h = 768
     depth_map_w = 1024
 
-    max_scene_light = 1470 * 0.6 * 0.866758
+    # max_scene_light = 1470 * 0.6 * 0.866758
+    max_scene_light = 1470 * 0.6 * (0.8264549905061721 * 0.9284522051215172 * 0.9739611183404923)
     
     radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
-    cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_train_wo_ground.json"
+    # cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_train_wo_ground.json"
+    cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_test_wo_ground.json"
+    
     src_defocus_tensor_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/defocus_matrices_gaussian_wo_ground/"
-    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/imgs_wo_ground/"
+    
+    # dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/train_imgs_wo_ground/"
+    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/test_imgs_wo_ground/"
     
     bgd_color = np.array([85 / 255.0, 85 / 255.0, 85 / 255.0], dtype=np.float32)
     bgd_color_tol = 2 / 255.0
@@ -209,7 +214,7 @@ elif (cond in ["SimExperiment"]):
 ######## MAIN ########
 ######################
 
-#### Import phys_cam model from MyDiffRecMC repo ####
+#### Import phys_cam model from DiffPhysCam-NovelViewSynthesis repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_model_path)
 my_modules = importlib.util.module_from_spec(spec)
 sys.modules["module.name"] = my_modules

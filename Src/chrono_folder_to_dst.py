@@ -40,7 +40,7 @@ def move_and_rename_files(src_folder, dst_folder, file_name_ext):
                 print(f"Not enough frame files in {sub_folder_path} to perform the operation.")
                 
 # Example usage:
-src_folder = "/home/bohsun/UW_Madison/Research/chrono_wisc_bohsun/build_chrono_wisc_bohsun/bin/LuminanceCali_RealScene01/Cam/"
+src_folder = "/home/bohsun/UW_Madison/Research/chrono_wisc_DiffPhysCam/build_chrono_wisc_DiffPhysCam/bin/LuminanceCali_RealScene01/Cam/"
 dst_folder = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/radiances_wo_ground/"
 file_name_ext = ".png"
 move_and_rename_files(src_folder, dst_folder, file_name_ext)
