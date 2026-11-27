@@ -12,7 +12,7 @@ import os
 import rawpy
 import cv2
 import matplotlib
-matplotlib.use("TkAgg")
+# matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import scipy
 from sklearn.linear_model import LinearRegression
@@ -22,13 +22,13 @@ import json
 #########################
 #### Parse arguments ####
 #########################
-parser = argparse.ArgumentParser(description='noise_calibrate_precise')
-parser.add_argument('--viz_result', action='store_true', help='visualize result')
+# parser = argparse.ArgumentParser(description='noise_calibrate_precise')
+# parser.add_argument('--viz_result', action='store_true', help='visualize result')
 
-args = parser.parse_args()
-viz_result = args.viz_result
+# args = parser.parse_args()
+# viz_result = args.viz_result
 
-# viz_result = True
+viz_result = True
 
 ####################
 #### Parameters ####
@@ -76,11 +76,14 @@ for png_path in png_paths:
 
 png_names.sort()
 
-Xs = [] # X = (real_area_RGB_mean - b) / ISO
-Ys = [] # Y = real_area_RGB_var / ISO**2
-# for png_name in png_names:
-for png_name in [png_names[0]]: # test, N_040_ISO_00_t_0256
-    
+img_names = [] # names of images with valid data records
+img_Xs = [] # per image, X = (real_area_RGB_mean - b) / ISO, shape (num_valid_area, num_ch)
+img_Ys = [] # per image, Y = real_area_RGB_var / ISO**2, shape (num_valid_area, num_ch)
+for png_name in png_names:
+# for png_name in [png_names[0]]: # test, N_040_ISO_00_t_0256
+
+    Xs = []
+    Ys = []
     aprtr_num, ISO, expsr_time = png_name[:-4].split('_')[1::2] # [1/10], [dB], [ms]
     
     # if (int(ISO) != 0):
@@ -93,7 +96,7 @@ for png_name in [png_names[0]]: # test, N_040_ISO_00_t_0256
     real_img_path = os.path.join(real_dir, png_name)
     
     real_img = cv2.imread(real_img_path, cv2.IMREAD_UNCHANGED)
-    real_img = cv2.cvtColor(real_img, cv2.COLOR_BGR2RGB) / 65535.0
+    real_img = cv2.cvtColor(real_img, cv2.COLOR_BGR2RGB).astype(float) / np.iinfo(real_img.dtype).max
     real_img_flat = real_img.reshape(-1, 3)
     
     # real_area_RGB_means = np.zeros((num_ch, num_area), dtype=float)
@@ -115,55 +118,102 @@ for png_name in [png_names[0]]: # test, N_040_ISO_00_t_0256
         Xs.append((real_mean - expsr2dv_biases) / (ISO))
         # Xs.append(real_mean / ISO)
         Ys.append(np.var(real_img_flat[px_idxs, :], axis=0) / (ISO)**2)
-        
-Xs = np.vstack(Xs)
-Ys = np.vstack(Ys)
+
+    ## need at least 2 valid data records to fit a line
+    if (len(Xs) < 2):
+        print(f"[skip] {png_name}: only {len(Xs)} unsaturated area(s)")
+        continue
+
+    img_names.append(png_name)
+    img_Xs.append(np.vstack(Xs))
+    img_Ys.append(np.vstack(Ys))
+
+assert (len(img_names) > 0), "No image has enough valid data records for regression"
+num_img = len(img_names)
 
 
-slopes, intercepts, r_squareds = [], [], []
-for ch_idx in range(num_ch):
-    
-    X = Xs[:, ch_idx].reshape(-1, 1)
-    # X = np.log2(X)
-    Y = np.power(Ys[:, ch_idx], 1/gamma[ch_idx])
-    # Y = np.log2(Y)
-    
-    reg = LinearRegression().fit(X, Y)
-    
-    slopes.append(reg.coef_)
-    intercepts.append(reg.intercept_)
-    r_squareds.append(reg.score(X, Y))
+#### linear regression for each image ####
+img_slopes = np.zeros((num_img, num_ch), dtype=float)
+img_intercepts = np.zeros((num_img, num_ch), dtype=float)
+img_r_squareds = np.zeros((num_img, num_ch), dtype=float)
+for img_idx in range(num_img):
+    Xs, Ys = img_Xs[img_idx], img_Ys[img_idx]
+    for ch_idx in range(num_ch):
 
-slopes = np.hstack(slopes)
-intercepts = np.hstack(intercepts)
+        X = Xs[:, ch_idx].reshape(-1, 1)
+        # X = np.log2(X)
+        Y = np.power(Ys[:, ch_idx], 1/gamma[ch_idx])
+        # Y = np.log2(Y)
 
-noise_gains = np.sqrt(slopes)
-sigma_reads = np.sqrt(intercepts)
+        reg = LinearRegression().fit(X, Y)
+
+        img_slopes[img_idx, ch_idx] = reg.coef_[0]
+        img_intercepts[img_idx, ch_idx] = reg.intercept_
+        img_r_squareds[img_idx, ch_idx] = reg.score(X, Y)
+
+## negative slope / intercept -> NaN after sqrt
+with np.errstate(invalid='ignore'):
+    img_noise_gains = np.sqrt(img_slopes)
+    img_sigma_reads = np.sqrt(img_intercepts)
 
 print()
-print(f"noise_gains = {noise_gains[0]: .8f},{noise_gains[1]: .8f},{noise_gains[2]: .8f}")
-print(f"sigma_reads = {sigma_reads[0]: .5e},{sigma_reads[1]: .5e},{sigma_reads[2]: .5e}")
+for img_idx, img_name in enumerate(img_names):
+    g, s, r2 = img_noise_gains[img_idx], img_sigma_reads[img_idx], img_r_squareds[img_idx]
+    print(f"[{img_name}]")
+    print(f"    noise_gains = {g[0]: .8f},{g[1]: .8f},{g[2]: .8f}")
+    print(f"    sigma_reads = {s[0]: .5e},{s[1]: .5e},{s[2]: .5e}")
+    print(f"    R^2         = {r2[0]: .4f},{r2[1]: .4f},{r2[2]: .4f}")
 print()
 
 #### viz ####
 if (viz_result):
+    cmap = plt.get_cmap('tab10' if num_img <= 10 else 'tab20' if num_img <= 20 else 'turbo')
+    img_colors = [cmap(i if num_img <= 20 else i / max(num_img - 1, 1)) for i in range(num_img)]
+    fontsize = 18
+
     for ch_idx in range(num_ch):
         # ch_idx = 1 # debug
-        fontsize = 15
-        plt.figure(dpi=200)
+        plt.figure(dpi=200, figsize=(9.6, 8.0))
+        ax = plt.gca()
         plt.title(f'{color_chs[ch_idx]}', fontsize=fontsize)
-        plt.scatter(Xs[:, ch_idx], np.power(Ys[:, ch_idx], 1/gamma[0]), s=3*fontsize)
-        plt.plot(
-            Xs[:, ch_idx],
-            slopes[ch_idx] * Xs[:, ch_idx] + intercepts[ch_idx],
-            color='black'
-        )
+
+        scatter_handles = []
+        for img_idx in range(num_img):
+            X = img_Xs[img_idx][:, ch_idx]
+            Y = np.power(img_Ys[img_idx][:, ch_idx], 1/gamma[ch_idx])
+            color = img_colors[img_idx]
+
+            _, ISO_dB, t_ms = img_names[img_idx][:-4].split('_')[1::2]
+            label = f"({int(ISO_dB)}, {int(t_ms)}), {img_r_squareds[img_idx, ch_idx]:.4f}"
+            scatter_handles.append(plt.scatter(X, Y, s=3*fontsize, color=color, label=label))
+
+            X_line = np.array([X.min(), X.max()])
+            plt.plot(
+                X_line,
+                img_slopes[img_idx, ch_idx] * X_line + img_intercepts[img_idx, ch_idx],
+                color=color
+            )
+
         # plt.ylim([0, 8e-8])
         plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
         plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
         plt.xticks(fontsize=fontsize)
         plt.yticks(fontsize=fontsize)
         # plt.yaxis.offsetText.set_fontsize(fontsize)
+        ## split legend into two boxes: first half at top-left, rest at bottom-right
+        num_leg1 = (num_img + 1) // 2 # 7 for 13 images
+        leg_kwargs = dict(
+            title=r"(ISO, t), R$^2$",
+            title_fontsize=fontsize * 1.0, fontsize=fontsize * 1.0,
+            handlelength=1.0,  # width of the marker area (default 2.0); dot sits in its center
+            handletextpad=0.3, # gap between marker area and text (default 0.8)
+        )
+        leg1 = ax.legend(handles=scatter_handles[:num_leg1], loc='upper left', **leg_kwargs)
+        ax.add_artist(leg1) # keep the first legend when the second one is created
+        if (num_img > num_leg1):
+            ax.legend(handles=scatter_handles[num_leg1:], loc='lower right', **leg_kwargs)
+        
+        plt.tight_layout()
         plt.show(block=False)
 
 plt.show(block=True)

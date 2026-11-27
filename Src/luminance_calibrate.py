@@ -13,7 +13,9 @@ import os
 import matplotlib.pyplot as plt
 
 # src_img_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/train_imgs_wo_ground/"
-src_img_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/test_imgs_wo_ground/"
+# src_img_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/test_imgs_wo_ground/"
+# src_img_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/train_imgs_wo_ground_NoDefocus/"
+src_img_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/SimRealScene01/test_imgs_wo_ground_NoDefocus/"
 src_photo_dir = "/home/bohsun/UW_Madison/Research/DiffPhysCam_Data/NovelViewSynthesis_Data/RealScene01/imgs_wo_ground/"
 
 img_paths = glob.glob(src_img_dir + "*.png")

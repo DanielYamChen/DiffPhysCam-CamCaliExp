@@ -61,9 +61,14 @@ def ReadDepthFromFile(file_path):
 parser = argparse.ArgumentParser(description='get_calibtated_cam_output')
 parser.add_argument(
     '--cond', required=True, type=str, default="",
-    help="which condition to run: expsr_cali, SimScene01, SimScene02, SimScene03, SimExperiment"
+    choices=["expsr_cali", "SimScene01", "SimScene02", "SimScene03", "SimExperiment", "SimRealScene01"],
+    help="which condition to run: expsr_cali, SimScene01, SimScene02, SimScene03, SimExperiment, SimRealScene01"
 )
-parser.add_argument('--defocus_type', required=True, type=str, default="", help="which defocus type to run: gaussian or uniform")
+parser.add_argument(
+    '--defocus_type', required=True, type=str, default="",
+    choices=["gaussian", "uniform"],
+    help="which defocus type to run: gaussian or uniform"
+)
 
 args = parser.parse_args()
 cond = args.cond
@@ -150,20 +155,23 @@ elif (cond in ["SimRealScene01"]):
     depth_map_w = 1024
 
     # max_scene_light = 1470 * 0.6 * 0.866758
-    max_scene_light = 1470 * 0.6 * (0.8264549905061721 * 0.9284522051215172 * 0.9739611183404923)
+    # max_scene_light = 1470 * 0.6 * (0.8264549905061721 * 0.9284522051215172 * 0.9739611183404923) # Full camera
+    max_scene_light = 1470 * 0.6 *   (0.8286105754375458 * 0.9289615582227707 * 0.9741528499126434) # NoDefocus camera
     
     radiance_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/radiances_wo_ground/"
+    
     # cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_train_wo_ground.json"
     cam_config_table_path = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/trnsfrms_and_configs_test_wo_ground.json"
     
     src_defocus_tensor_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond[3:]}/defocus_matrices_gaussian_wo_ground/"
     
-    # dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/train_imgs_wo_ground/"
-    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/test_imgs_wo_ground/"
+    # dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/train_imgs_wo_ground_Full/"
+    # dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/test_imgs_wo_ground_Full/"
+    # dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/train_imgs_wo_ground_NoDefocus/"
+    dst_img_dir = f"../../DiffPhysCam_Data/NovelViewSynthesis_Data/{cond}/test_imgs_wo_ground_NoDefocus/"
     
     bgd_color = np.array([85 / 255.0, 85 / 255.0, 85 / 255.0], dtype=np.float32)
     bgd_color_tol = 2 / 255.0
-    
     
     viz = 0
     save_imgs = 1
