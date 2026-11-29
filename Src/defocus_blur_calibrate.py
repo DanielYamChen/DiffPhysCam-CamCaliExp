@@ -172,7 +172,7 @@ save_output = args.save_output
 #### Paths
 real_photo_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/DEFOCUS_PNG/"
 synth_img_dir  = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/DEFOCUS_PNG/"
-phys_cam_model_path = "../../MyDiffRecMC/models/cam_model.py"
+phys_cam_model_path = "../../DiffPhysCam-NovelViewSynthesis/models/cam_model.py"
 phys_cam_model_params_path = f"../phys_cam_model_params_defocus_{kernel_type}.json" # phys_cam model parameters path
 out_img_dir = f"../../DiffPhysCam_Data/CameraCalibrateExp_Output/DEFOCUS_{kernel_type.upper()}_OUTPUT_PNG/"
 # synth_img_dir = "../Data/Synth/DEFOCUS_PNG/Round3/"
@@ -219,7 +219,7 @@ max_CoC = cam_params["gain_params"]["max_CoC"] # [px]
 ######## MAIN ########
 ######################
 
-#### Import phys_cam model from MyDiffRecMC repo ####
+#### Import phys_cam model from DiffPhysCam-NovelViewSynthesis repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_model_path)
 my_modules = importlib.util.module_from_spec(spec)
 sys.modules["module.name"] = my_modules

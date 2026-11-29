@@ -47,7 +47,7 @@ num_rounds = 4
 ## Paths
 real_dir         = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/" # real photo path
 radiance_path    = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Synth/EXPSR_PNG/radiance_expsr_calibrate.png" # synthetic radiance path
-phys_cam_path    = "../../MyDiffRecMC/models/cam_model.py" # phys_cam model path
+phys_cam_path    = "../../DiffPhysCam-NovelViewSynthesis/models/cam_model.py" # phys_cam model path
 phys_cam_model_params_path = "../phys_cam_model_params_defocus_gaussian.json" # phys_cam model parameters path
 real_index_mask_path  = "./real_index_mask.txt"
 synth_index_mask_path = "./synth_index_mask.txt"
@@ -66,7 +66,7 @@ vignet_gain = cam_params["gain_params"]["vignet_gain"]
 ######## MAIN ########
 ######################
 
-#### import phys_cam model from MyDiffRecMC repo ####
+#### import phys_cam model from DiffPhysCam-NovelViewSynthesis repo ####
 spec = importlib.util.spec_from_file_location("phys_cam", phys_cam_path)
 my_modules = importlib.util.module_from_spec(spec)
 sys.modules["module.name"] = my_modules

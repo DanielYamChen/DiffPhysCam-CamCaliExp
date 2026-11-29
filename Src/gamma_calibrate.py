@@ -3,10 +3,29 @@
 """
 Calibrate gamma value in the camera response function (CRF) (color and exposure function) with exposure times, aperture numbers, and ISOs
 
+Procedure:
+  1. per MCC patch and channel, mean digital value DV (full scale = 1); with --subtract_bias the per-channel bias b
+     of Eq. 8 (expsr2dv_biases in the camera params JSON) is subtracted before taking log2 (default: raw DV, b = 0);
+     values <= 0 are excluded
+  2. saturation rule (default; --cover_sat_seg turns it off): points whose raw DV exceeds sat_thresh (0.95 of full
+     scale) are excluded, so every segment with a saturated end is dropped and curve fits use unsaturated points only
+  3. for each curve (one patch x channel x fixed pair of the other two settings), the slopes of the log2-log2 line
+     segments between neighboring settings, and the R^2 of a straight-line fit to the whole curve
+  4. gamma estimate per channel:
+     - default (saturation rule on): gamma = mean of ALL unsaturated finite slopes, with its naive 95% t-CI and the
+       median. Neighboring slopes share measurements, so this t-CI treats them as independent.
+     - --cover_sat_seg (original procedure): histogram of the slopes, bin width 0.05, bin edges
+       np.arange(0, 1.10, 0.05) = 0, ..., 1.05 (exposure time, ISO) or np.arange(0, 1.05, 0.05) = 0, ..., 1.00
+       (aperture); slopes outside the edges are discarded by np.histogram; the first bin [0, 0.05) (flat, saturated
+       segments) is ignored; gamma = mean of the slopes in the two most populated remaining bins (exposure time,
+       ISO), or in bins 7-19, i.e. [0.35, 1.00] (aperture). No CI.
+  5. the histograms (--viz_slope_hists) are drawn with the same bin edges in both modes
+
 @author: Bo-Hsun Chen
 """
 
 import argparse
+import json
 import numpy as np
 from scipy import stats
 import glob
@@ -23,8 +42,10 @@ import matplotlib.pyplot as plt
 ## Paths
 img_dir = "../../DiffPhysCam_Data/CameraCalibrateExp_Data/Real/EXPSR_PNG/"
 real_index_mask_path = "./real_index_mask.txt"
+phys_cam_model_params_path = "../phys_cam_model_params_defocus_gaussian.json" # phys_cam model parameters path
 
 num_area = 120
+sat_thresh = 0.95 # saturation rule: raw DV (full scale = 1) above this is treated as saturated
 color_chs = ['Red', 'Green', 'Blue']
 num_ch = len(color_chs)
 
@@ -36,11 +57,27 @@ parser.add_argument('--expsr_option', type=str, choices=['expsr_time', 'aprtr_nu
                     default=None, help='camera setting varied for gamma calibration')
 parser.add_argument('--viz_slope_plots', action='store_true', help='visualize slope plots')
 parser.add_argument('--viz_slope_hists', action='store_true', help='visualize slope histograms')
+parser.add_argument('--cover_sat_seg', action='store_true',
+                    help='keep line segments with a saturated end (raw DV > sat_thresh); default: exclude them')
+parser.add_argument('--subtract_bias', action='store_true',
+                    help='subtract the per-channel bias b (expsr2dv_biases in the camera params JSON) before log2')
 
 args = parser.parse_args()
 expsr_option = args.expsr_option # "expsr_time", "aprtr_num", or "ISO" 
 viz_slope_plots = args.viz_slope_plots
 viz_slope_hists = args.viz_slope_hists
+subtract_bias = args.subtract_bias
+cover_sat_seg = args.cover_sat_seg
+
+## per-channel bias b of Eq. 8, RGB order, same units as the photos (16-bit DV / 65535)
+with open(phys_cam_model_params_path) as json_file:
+    bias_RGB = np.array(json.load(json_file)["gain_params"]["expsr2dv_biases"], dtype=float)
+if subtract_bias:
+    print(f"subtract_bias: True, b (R, G, B) = {bias_RGB}")
+else:
+    bias_RGB = np.zeros(3)
+    print("subtract_bias: False (raw DV)")
+print(f"cover_sat_seg: {cover_sat_seg}" + ("" if cover_sat_seg else f" (points with raw DV > {sat_thresh} excluded)"))
 
 # expsr_option = "expsr_time"
 # viz_slope_plots = True
@@ -75,6 +112,33 @@ def print_r_squared_summary(ch_r_squared, condition):
         print(f"{color}: mean R^2 = {np.mean(r2):.4f}, "
               f"median R^2 = {np.median(r2):.4f}, "
               f"STD = {std:.4f}, n_curves = {r2.size}")
+
+
+def estimate_gamma(color, slopes, distr_bins, sel_bins=None):
+    """gamma estimate of one channel (see step 4 in the docstring). sel_bins: None = the two most populated bins
+    after the first one; otherwise the bin indices to use (only for --cover_sat_seg). Returns the estimate."""
+    slopes = np.asarray(slopes, dtype=float)
+    if (not cover_sat_seg):
+        kept = slopes[np.isfinite(slopes)]
+        mean = np.mean(kept)
+        half_width = stats.t.ppf(0.975, df=kept.size - 1) * np.std(kept, ddof=1) / np.sqrt(kept.size)
+        print(f"{color}: {mean:.4f}, naive 95% t-CI [{mean - half_width:.4f}, {mean + half_width:.4f}], "
+              f"median {np.median(kept):.4f}, n = {kept.size} unsaturated slopes "
+              f"({slopes.size - kept.size} of {slopes.size} segments excluded: saturated end or DV <= 0)")
+        return mean
+
+    distr_nums = np.histogram(slopes, bins=distr_bins)[0]
+    distr_means = np.histogram(slopes, bins=distr_bins, weights=slopes)[0] / (distr_nums + 1e-12)
+    if sel_bins is None:
+        ## ignore the first group and pick the two most populated remaining groups to get the averaged slope
+        sel_bins = np.argsort(distr_nums[1:])[::-1][:2] + 1
+    gamma = np.dot(distr_means[sel_bins], distr_nums[sel_bins]) / np.sum(distr_nums[sel_bins])
+    finite = slopes[np.isfinite(slopes)]
+    print(f"{color}: {gamma:.4f} (bins " + ", ".join(f"[{distr_bins[b]:.2f}, {distr_bins[b + 1]:.2f})" for b in sel_bins)
+          + f"; {np.sum(distr_nums[sel_bins])} slopes; {np.sum(finite > distr_bins[-1])} above {distr_bins[-1]:.2f} and "
+          f"{np.sum(finite < distr_bins[0])} below {distr_bins[0]:.2f} discarded by the histogram range; "
+          f"{distr_nums[0]} in the ignored first bin)")
+    return gamma
 
 
 ######################
@@ -177,7 +241,7 @@ if (expsr_option == "expsr_time"):
                     area_ID = area_ID_idx + 1
                     px_idxs = area_px_mapping[area_px_mapping[:, 0] == area_ID, 1]
                     for ch_idx in range(num_ch):
-                        area_RGB_means[ch_idx, area_ID_idx, expsr_time_idx_idx] = np.mean(img_flat[px_idxs, ch_idx])
+                        area_RGB_means[ch_idx, area_ID_idx, expsr_time_idx_idx] = np.mean(img_flat[px_idxs, ch_idx]) - bias_RGB[ch_idx]
                         area_expsr_STDs[ch_idx, area_ID_idx, expsr_time_idx_idx] = np.std(np.log(img_flat[px_idxs, ch_idx]))
             
             #### visualize statistic results ####
@@ -195,8 +259,10 @@ if (expsr_option == "expsr_time"):
                 # for area_ID_idx in range(num_area): # debug
                     
                     y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
+                    if (not cover_sat_seg): # saturation rule: drop saturated points, and with them their segments
+                        y_axis = np.where(y_axis + bias_RGB[ch_idx] > sat_thresh, np.nan, y_axis)
                     # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                    # Nonpositive normalized digital values cannot be log-transformed.
+                    # Nonpositive (bias-subtracted) digital values cannot be log-transformed.
                     # They are set to NaN and excluded from regression.
                     y_axis = np.where(y_axis > 0, y_axis, np.nan)
                     with np.errstate(divide='ignore', invalid='ignore'):
@@ -227,7 +293,6 @@ if (expsr_option == "expsr_time"):
 
     distr_bins = np.arange(0, 1.10, 0.05)
     ch_slope_means = []
-    ch_slope_CIs = [] # 95-percent confidence intervals of the means, (lower, upper)
     print("gamma of (R, G, B):")
     for ch_idx in range(num_ch):
         
@@ -241,29 +306,7 @@ if (expsr_option == "expsr_time"):
             plt.ylabel("number of line segments", fontsize=14)
             plt.show(block=False)
         
-        distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
-        distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
-
-        ## ignore the first group and pick the first two largest groups to get the averaged slope
-        x = np.argsort(distr_nums[1:])[::-1][:2] + 1
-        ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
-        
-        ## Descriptive, naive t interval for selected local slopes (retained from original).
-        ## WARNING: neighboring slopes share exposure measurements; this interval
-        ## assumes independent slopes and may severely underestimate uncertainty.
-        ## It is NOT a valid clustered/curve-level 95-percent confidence interval.
-        ## (same bin-membership rule as np.histogram: [lo, hi), last bin closed on the right)
-        slopes = ch_slopes[ch_idx]
-        bin_ids = np.digitize(slopes, distr_bins) - 1
-        bin_ids[slopes == distr_bins[-1]] = len(distr_bins) - 2
-        sel_slopes = slopes[np.isin(bin_ids, x)]
-        n_sel = sel_slopes.size
-        sem = np.std(sel_slopes, ddof=1) / np.sqrt(n_sel)
-        half_width = stats.t.ppf(0.975, df=n_sel - 1) * sem
-        ch_slope_CIs.append((ch_slope_means[ch_idx] - half_width, ch_slope_means[ch_idx] + half_width))
-
-        print(f"{color_chs[ch_idx]}: {ch_slope_means[ch_idx]: .4f} "
-              f"(95-percent CI: [{ch_slope_CIs[ch_idx][0]: .4f}, {ch_slope_CIs[ch_idx][1]: .4f}], ±{half_width:.4f}, n = {n_sel})")
+        ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins))
 
 ###########################################################
 #### calibrate function of exposure to aperture number ####
@@ -278,8 +321,8 @@ elif (expsr_option == "aprtr_num"):
 
     ch_slopes = [np.array([], dtype=float) for _ in range(num_ch)] # [ln(pixel_value) / stop]
     ch_r_squared = [[] for _ in range(num_ch)]
-    # for param_set_idx in range(len(param_sets)):
-    for param_set_idx in [6]: # test
+    for param_set_idx in range(len(param_sets)):
+    # for param_set_idx in [6]: # test
         if (param_sets[param_set_idx][0] < 2):
             break
         
@@ -309,7 +352,7 @@ elif (expsr_option == "aprtr_num"):
                     area_ID = area_ID_idx + 1
                     px_idxs = area_px_mapping[area_px_mapping[:, 0] == area_ID, 1]
                     for ch_idx in range(num_ch):
-                        area_RGB_means[ch_idx, area_ID_idx, aprtr_num_idx_idx] = np.mean(img_flat[px_idxs, ch_idx])
+                        area_RGB_means[ch_idx, area_ID_idx, aprtr_num_idx_idx] = np.mean(img_flat[px_idxs, ch_idx]) - bias_RGB[ch_idx]
             
             #### visualize statistic results
             ## build x-axis array
@@ -324,8 +367,10 @@ elif (expsr_option == "aprtr_num"):
                 for area_ID_idx in range(num_area):
                 # for area_ID_idx in range(num_area): # debug
                     y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
+                    if (not cover_sat_seg): # saturation rule: drop saturated points, and with them their segments
+                        y_axis = np.where(y_axis + bias_RGB[ch_idx] > sat_thresh, np.nan, y_axis)
                     # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                    # Nonpositive normalized digital values cannot be log-transformed.
+                    # Nonpositive (bias-subtracted) digital values cannot be log-transformed.
                     # They are set to NaN and excluded from regression.
                     y_axis = np.where(y_axis > 0, y_axis, np.nan)
                     with np.errstate(divide='ignore', invalid='ignore'):
@@ -359,15 +404,7 @@ elif (expsr_option == "aprtr_num"):
             plt.hist(ch_slopes[ch_idx], bins=distr_bins)
             plt.show(block=False)
         
-        distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
-        distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
-
-        ## ignore the first two groups to get the averaged slope
-        # x = np.argsort(distr_nums[1:])[::-1][:2] + 1
-        x = np.arange(7, 20)
-        ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
-        
-        print(f"{ch_slope_means[ch_idx]: .4f}")
+        ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins, sel_bins=np.arange(7, 20)))
 
 
 ###############################################
@@ -414,7 +451,7 @@ elif (expsr_option == "ISO"):
                     area_ID = area_ID_idx + 1
                     px_idxs = area_px_mapping[area_px_mapping[:, 0] == area_ID, 1]
                     for ch_idx in range(num_ch):
-                        area_RGB_means[ch_idx, area_ID_idx, ISO_idx_idx] = np.mean(img_flat[px_idxs, ch_idx])
+                        area_RGB_means[ch_idx, area_ID_idx, ISO_idx_idx] = np.mean(img_flat[px_idxs, ch_idx]) - bias_RGB[ch_idx]
                         area_expsr_STDs[ch_idx, area_ID_idx, ISO_idx_idx] = np.std(img_flat[px_idxs, ch_idx])
             
             #### visualize statistic results
@@ -431,8 +468,10 @@ elif (expsr_option == "ISO"):
                 for area_ID_idx in range(num_area):
                 # for area_ID_idx in range(num_area): # test
                     y_axis = np.copy(area_RGB_means[ch_idx, area_ID_idx, :])
+                    if (not cover_sat_seg): # saturation rule: drop saturated points, and with them their segments
+                        y_axis = np.where(y_axis + bias_RGB[ch_idx] > sat_thresh, np.nan, y_axis)
                     # y_axis = np.log(y_axis / (1.0 - y_axis)) # sigmoid relationship?
-                    # Nonpositive normalized digital values cannot be log-transformed.
+                    # Nonpositive (bias-subtracted) digital values cannot be log-transformed.
                     # They are set to NaN and excluded from regression.
                     y_axis = np.where(y_axis > 0, y_axis, np.nan)
                     with np.errstate(divide='ignore', invalid='ignore'):
@@ -462,7 +501,6 @@ elif (expsr_option == "ISO"):
 
     distr_bins = np.arange(0, 1.10, 0.05)
     ch_slope_means = []
-    ch_slope_CIs = [] # 95-percent confidence intervals of the means, (lower, upper)
     print("gamma of (R, G, B):")
     for ch_idx in range(num_ch):
         if (viz_slope_hists):
@@ -475,27 +513,7 @@ elif (expsr_option == "ISO"):
             plt.ylabel("number of line segments", fontsize=14)
             plt.show(block=False)
         
-        distr_nums = np.histogram(ch_slopes[ch_idx], bins=distr_bins)[0]
-        distr_means = np.histogram(ch_slopes[ch_idx], bins=distr_bins, weights=ch_slopes[ch_idx])[0] / (distr_nums + 1e-12)
-
-        ## ignore the first two groups to get the averaged slope
-        x = np.argsort(distr_nums[1:])[::-1][:2] + 1
-        # x = np.arange(7, 20)
-        ch_slope_means.append(np.dot(distr_means[x], distr_nums[x]) / np.sum(distr_nums[x]))
-
-        ## 95-percent confidence interval of the mean, using the slopes falling in the selected bins
-        ## (same bin-membership rule as np.histogram: [lo, hi), last bin closed on the right)
-        slopes = ch_slopes[ch_idx]
-        bin_ids = np.digitize(slopes, distr_bins) - 1
-        bin_ids[slopes == distr_bins[-1]] = len(distr_bins) - 2
-        sel_slopes = slopes[np.isin(bin_ids, x)]
-        n_sel = sel_slopes.size
-        sem = np.std(sel_slopes, ddof=1) / np.sqrt(n_sel)
-        half_width = stats.t.ppf(0.975, df=n_sel - 1) * sem
-        ch_slope_CIs.append((ch_slope_means[ch_idx] - half_width, ch_slope_means[ch_idx] + half_width))
-
-        print(f"{color_chs[ch_idx]}: {ch_slope_means[ch_idx]: .4f} "
-              f"(95-percent CI: [{ch_slope_CIs[ch_idx][0]: .4f}, {ch_slope_CIs[ch_idx][1]: .4f}], ±{half_width:.4f}, n = {n_sel})")
+        ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins))
 
 plt.show(block=True)
 
