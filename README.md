@@ -56,6 +56,20 @@ The package list printed by `conda list` is also provided in [anaconda_list.txt]
 
 Go to `Src/` folder, and run the commands below in a command line interface (CLI) to reproduce results in the paper. The following steps allow one to build the `phys_cam_model_params_defocus_{gaussian,uniform}.json`, which defines the camera model parameters, from scratch.
 
+Figure, table, and appendix numbers below refer to the revised paper.
+
+| Paper item | Command (in `Src/`) |
+|---|---|
+| Fig. 5(b), $G_{vignet}$, $R^2$, RMSE (Sec. III-B) | `python vignet_calibrate.py --viz_result` |
+| Fig. 23 and the earlier $G_{vignet}$ used in all experiments (Appendix B) | `python vignet_calibrate.py --method custom --viz_result` |
+| Fig. 7, Table I | `python defocus_blur_calibrate.py --kernel_type {gaussian, uniform} --viz_steps` |
+| Fig. 9 | `python expsr_sim2real_calibrate.py` |
+| Fig. 10 | `python noise_calibrate_precise.py --viz_result` |
+| Figs. 12 and 13, Table II | `python motion_blur_calibrate.py --viz_result` |
+| Figs. 24 and 25, gamma values in Appendix D (raw digital values) | `python gamma_calibrate.py --expsr_option {expsr_time, ISO} --viz_slope_plots --viz_slope_hists` |
+| Appendix D comparison with the bias $b$ subtracted | `python gamma_calibrate.py --expsr_option {expsr_time, ISO} --subtract_bias` |
+| Fig. 14 | `python get_calibtated_cam_output.py --cond expsr_cali --defocus_type {gaussian, uniform}` |
+
 ### Distortion calibration
 ```bash
 python distort_calibrate.py [--viz_result]
@@ -63,12 +77,24 @@ python distort_calibrate.py [--viz_result]
 * `--viz_result` is an optional flag to draw and display the caught corners and calibration result
 
 ### Vignetting calibration
-```bash
-python vignet_calibrate.py [--viz_result]
-```
-* `--viz_result` is an optional flag to generate Fig. 5(b).
+The script runs either the corrected calibration (default, `--method model`) or the earlier, erroneous implementation (`--method custom`), so both results in the paper can be reproduced from the same 20 photos.
 
-* The calibrated vignetting falloff gain `G_vignet` would be printed on CLI. And copy and paste this value to the `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
+```bash
+# corrected calibration (Sec. III-B, Fig. 5(b))
+python vignet_calibrate.py [--viz_result]
+
+# earlier implementation, whose G_vignet was used in all experiments of the paper (Appendix B, Fig. 23)
+python vignet_calibrate.py --method custom [--viz_result]
+```
+* `--viz_result` is an optional flag to plot the intensity falloff ratios against the ray angles with the fitted line: Fig. 5(b) with the default method, and Fig. 23 with `--method custom`.
+
+* `--method model` (default) follows Eq. 2a: each photo is divided by its center-pixel value, pixels brighter than the center value by more than 0.04 are discarded, the ratios are averaged over the 20 photos, and $G_{vignet}$ is fitted by zero-intercept least squares. `--method custom` reproduces the earlier implementation, which shifted each photo so that its center value became 1.0, fitted a line with an intercept, and kept only the slope. In both methods, $R^2$ (centered) and RMSE are computed from the line that is used, $Y = G_{vignet} \cdot X$.
+
+* The script prints $G_{vignet}$, $R^2$, and RMSE, the range of the center intensity over the 20 photos, by which the earlier implementation scaled the gain, and the corner factor, i.e., the rendered intensity at the image corner relative to its unvignetted value, $1 - G_{vignet} \cdot (1 - \cos^4\theta)$, for both the gain in the JSON file and the newly fitted gain. These correspond to the values in Sec. III-B and Appendix B. The $R^2$ reported in the original submission was that of the line with the intercept, which the current script does not print.
+
+* `--cntr_patch` (side length of a central reference patch) and `--subtract_bias` (subtract the black level before dividing) are optional variants that were not used in the paper.
+
+* **Important:** `vignet_gain` in `gain_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json` is kept at the earlier value from `--method custom`, because all experiments in the paper (Secs. IV and V) used it. Keep this value to reproduce the paper's results. Replace it with the corrected value only for new experiments.
 
 
 ### Defocus-blur calibration
@@ -98,6 +124,8 @@ python noise_calibrate_precise.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 10(a) to (c).
 
+* The script prints the $R^2$ values of the 13 exposure conditions for each channel (Sec. III-B), and the number of data points with negative normalized means, which are described in the caption of Fig. 10.
+
 * Copy and paste the `noise_gains` values to `noise_gains` and the `sigma_reads` values to `STD_reads` in `noise_params` in `phys_cam_model_params_defocus_{gaussian,uniform}.json`.
 
 
@@ -107,22 +135,34 @@ python motion_blur_calibrate.py [--viz_result]
 ```
 * `--viz_result` is an optional flag to generate Fig. 12.
 
-* `motion_blur_gain` is used in Chrono::Sensor in TODO.
-
 * Calibrated synthetic results (some examples are shown in Fig. 13) are saved in `CameraCalibrateExp_Data/Synth/MOTION_PNG/Iter1`.
 
 * The transition angles after calibration are reported in Table II in the paper.
 
 
 ### Gamma calibration
+The slopes are computed from the raw digital values by default. With `--subtract_bias`, the per-channel bias $b$ of Eq. 8 (`expsr2dv_biases` in `phys_cam_model_params_defocus_gaussian.json`) is subtracted before taking the logarithm, which gives the comparison in Appendix D.
+
 ```bash
-python gamma_calibrate.py --expsr_option {expsr_time, aprtr_num, ISO} [--viz_slope_plots] [--viz_slope_hists]
+# raw digital values (the gamma values in Appendix D)
+python gamma_calibrate.py --expsr_option expsr_time [--viz_slope_plots] [--viz_slope_hists]
+python gamma_calibrate.py --expsr_option ISO [--viz_slope_plots] [--viz_slope_hists]
+
+# bias b subtracted (the comparison in Appendix D)
+python gamma_calibrate.py --expsr_option expsr_time --subtract_bias
+python gamma_calibrate.py --expsr_option ISO --subtract_bias
 ```
-* Choose `expsr_time`, `aprtr_num` or `ISO` as the control factor for varying exposure.
+* `--expsr_option` chooses the control factor for varying exposure: `expsr_time`, `aprtr_num`, or `ISO`. The aperture variations (`aprtr_num`) were excluded from the gamma estimate in the paper because the aperture was adjusted by hand.
 
-* `--viz_slope_plots` is an optional flag to generate plots of the relationships between RGB digital values and the exposure parameter. Some examples are shown in Fig. 23.
+* Saturation rule (default): a probe whose raw digital value exceeds 0.95 of the full scale is excluded, together with both line segments that end at it. Gamma is the mean of all remaining slopes, printed with its median, a 95% t-interval, and the number of slopes. The mean $R^2$ is computed from straight-line fits to the unsaturated probes of each curve.
 
-* `--viz_slope_hists` is an optional flag to generate histograms of slope distributions in Fig. 24.
+* `--viz_slope_plots` is an optional flag to generate plots of the relationships between RGB digital values and the exposure parameter. Some examples are shown in Fig. 24.
+
+* `--viz_slope_hists` is an optional flag to generate the histograms of slope distributions in Fig. 25. The orange bar collects the slopes above 1.05, and the script prints their counts.
+
+* The values in Appendix D are printed for the red, green, and blue channels: the mean slope (gamma) with its median, 95% t-interval, and number of slopes, and the mean $R^2$ of the curves. Running with `--subtract_bias` prints the same quantities with $b$ subtracted, which shows that the log-log curves become bent; hence the slopes are computed from the raw digital values.
+
+* `--cover_sat_seg` reproduces the slope selection of the original submission (averaging the two most populated histogram bins) and is kept only for reference.
 
 
 ### Final calibrated synthetic image demonstration

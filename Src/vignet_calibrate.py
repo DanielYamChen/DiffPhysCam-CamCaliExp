@@ -12,7 +12,7 @@ import glob
 import os
 import cv2
 import matplotlib
-# matplotlib.use("TkAgg")
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 from math import pi
 import json
@@ -85,6 +85,7 @@ assert cntr_patch >= 1 and cntr_patch % 2 == 1, "--cntr_patch must be a positive
 
 ## per-channel black level, RGB order in the JSON, same units as the photos (16-bit DV / 65535)
 b_R, b_G, b_B = cam_params["gain_params"]["expsr2dv_biases"]
+G_used = cam_params["gain_params"]["vignet_gain"] # G_vignet used in all downstream experiments
 bias_BGR = np.array([b_B, b_G, b_R], dtype=np.float32) # OpenCV loads images in BGR order
 
 
@@ -105,6 +106,7 @@ y = (np.arange(img_h) - (img_h - 1)/2.0) * (sensor_width / img_w)
 theta = np.arctan(np.sqrt(x**2 + y[:, np.newaxis]**2) / focal_length) * np.sign(x)
 # theta = np.arctan(np.sqrt(x**2 + y**2) / focal_length) * np.sign(x)
 
+theta_corner = np.arctan(np.sqrt(x[0]**2 + y[0]**2) / focal_length) # field angle at the image corner [rad]
 theta = theta.reshape(-1)
 
 # for i in range(img_h):
@@ -115,6 +117,7 @@ theta = theta.reshape(-1)
 
 ## read all imgs and calculate vignetting w.r.t. \cos(\theta) relationship
 img_avg = []
+cntr_vals = [] # reference intensity I_c of each photo
 for png_path in png_paths:
 # for png_path in [png_paths[0]]: # test
     
@@ -134,6 +137,7 @@ for png_path in png_paths:
         half = cntr_patch // 2
         cntr_val = np.mean(img[img_h//2 - half : img_h//2 + half + 1, img_w//2 - half : img_w//2 + half + 1])
 
+    cntr_vals.append(cntr_val)
     img = img.reshape(-1)
     # img = img[img_h//2, :].reshape(-1)
 
@@ -206,6 +210,18 @@ if (method == 'custom'):
     print(f"intercept (dropped) = {intercept:.6f}")
 print(f"R^2 of Y = G*X (centered) = {r2:.6f}")
 print(f"RMSE of Y = G*X: {rmse:.6f}")
+
+## center reference intensity over the photos (the 'custom' offset scales G by roughly this value)
+cntr_vals = np.array(cntr_vals)
+print(f"center reference I_c over {cntr_vals.size} photos: min {cntr_vals.min():.4f}, max {cntr_vals.max():.4f}, "
+      f"mean {cntr_vals.mean():.4f}")
+
+## corner vignetting factor 1 - G * (1 - cos^4(theta_corner)), i.e. rendered / unvignetted intensity at the corner
+w_corner = 1.0 - np.cos(theta_corner)**4
+print(f"corner: theta = {np.degrees(theta_corner):.3f} deg, 1 - cos^4 = {w_corner:.6f}")
+print(f"corner factor, G_used = {G_used:.6f} (params JSON): {1.0 - G_used * w_corner:.4f}")
+print(f"corner factor, G_vignet = {G_vignet:.6f} (this fit): {1.0 - G_vignet * w_corner:.4f}")
+print(f"difference (G_vignet - G_used) * (1 - cos^4) = {(G_vignet - G_used) * w_corner:+.4f} of the unvignetted value")
 
 # plt.figure(dpi=200)
 # plt.plot(theta, X)

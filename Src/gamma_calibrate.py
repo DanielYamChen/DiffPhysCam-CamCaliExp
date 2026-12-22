@@ -19,7 +19,8 @@ Procedure:
        (aperture); slopes outside the edges are discarded by np.histogram; the first bin [0, 0.05) (flat, saturated
        segments) is ignored; gamma = mean of the slopes in the two most populated remaining bins (exposure time,
        ISO), or in bins 7-19, i.e. [0.35, 1.00] (aperture). No CI.
-  5. the histograms (--viz_slope_hists) are drawn with the same bin edges in both modes
+  5. the histograms (--viz_slope_hists) are drawn with the same bin edges in both modes, plus an overflow bar for
+     slopes above the last edge (and an underflow bar for slopes below 0, if any), so every finite slope is shown
 
 @author: Bo-Hsun Chen
 """
@@ -69,6 +70,14 @@ viz_slope_hists = args.viz_slope_hists
 subtract_bias = args.subtract_bias
 cover_sat_seg = args.cover_sat_seg
 
+## Debug
+# expsr_option = "ISO"
+# viz_slope_plots = 0
+# viz_slope_hists = 1
+# subtract_bias = 0
+# cover_sat_seg = 0
+
+
 ## per-channel bias b of Eq. 8, RGB order, same units as the photos (16-bit DV / 65535)
 with open(phys_cam_model_params_path) as json_file:
     bias_RGB = np.array(json.load(json_file)["gain_params"]["expsr2dv_biases"], dtype=float)
@@ -79,9 +88,7 @@ else:
     print("subtract_bias: False (raw DV)")
 print(f"cover_sat_seg: {cover_sat_seg}" + ("" if cover_sat_seg else f" (points with raw DV > {sat_thresh} excluded)"))
 
-# expsr_option = "expsr_time"
-# viz_slope_plots = True
-# viz_slope_hists = True
+
 
 def append_curve_r_squared(ch_r_squared, ch_idx, x_axis, y_axis):
     """Compute R^2 for one full log-log exposure-response curve.
@@ -98,6 +105,41 @@ def append_curve_r_squared(ch_r_squared, ch_idx, x_axis, y_axis):
     regression = stats.linregress(x, y)
     if np.isfinite(regression.rvalue):
         ch_r_squared[ch_idx].append(regression.rvalue ** 2)
+
+
+def plot_slope_hist(slopes, distr_bins, title):
+    """Histogram of the finite slopes on distr_bins, plus an overflow bar (slopes above the last edge) and,
+    if any, an underflow bar (slopes below the first edge), so that every finite slope is shown."""
+    finite = np.asarray(slopes, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    width = distr_bins[1] - distr_bins[0]
+    counts = np.histogram(finite, bins=distr_bins)[0] # np.histogram puts the last edge in the last bin
+    num_over = int(np.sum(finite > distr_bins[-1]))
+    num_under = int(np.sum(finite < distr_bins[0]))
+
+    plt.figure(dpi=200)
+    plt.title(title, fontsize=14)
+    plt.bar(distr_bins[:-1], counts, width=width, align='edge', edgecolor='k', linewidth=0.3)
+    ticks = list(np.round(distr_bins[::4], 2))
+    tick_labels = [f"{t:.1f}" for t in ticks]
+    if (num_over > 0):
+        plt.bar(distr_bins[-1] + 2 * width, num_over, width=width, align='edge', color='tab:orange',
+                edgecolor='k', linewidth=0.3)
+        ticks.append(distr_bins[-1] + 2.5 * width)
+        tick_labels.append(f">{distr_bins[-1]:.2f}")
+    if (num_under > 0):
+        plt.bar(distr_bins[0] - 4 * width, num_under, width=width, align='edge', color='tab:orange',
+                edgecolor='k', linewidth=0.3)
+        ticks.insert(0, distr_bins[0] - 3.5 * width)
+        tick_labels.insert(0, f"<{distr_bins[0]:.0f}")
+    plt.xticks(ticks, tick_labels, fontsize=14)
+    plt.yticks(fontsize=14)
+    plt.xlabel("slope", fontsize=14)
+    plt.ylabel("number of line segments", fontsize=14)
+    plt.tight_layout()
+    plt.show(block=False)
+    print(f"    histogram '{title}': {counts.sum()} slopes in [{distr_bins[0]:.2f}, {distr_bins[-1]:.2f}], "
+          f"{num_over} above, {num_under} below")
 
 
 def print_r_squared_summary(ch_r_squared, condition):
@@ -297,14 +339,7 @@ if (expsr_option == "expsr_time"):
     for ch_idx in range(num_ch):
         
         if (viz_slope_hists):
-            plt.figure(dpi=200)
-            plt.title(f'{color_chs[ch_idx]}, exposure time variation', fontsize=14)
-            plt.hist(ch_slopes[ch_idx], bins=distr_bins)
-            plt.yticks(fontsize=14)
-            plt.xticks(fontsize=14)
-            plt.xlabel("slope", fontsize=14)
-            plt.ylabel("number of line segments", fontsize=14)
-            plt.show(block=False)
+            plot_slope_hist(ch_slopes[ch_idx], distr_bins, f'{color_chs[ch_idx]}, exposure time variation')
         
         ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins))
 
@@ -401,8 +436,7 @@ elif (expsr_option == "aprtr_num"):
     print("gamma of (R, G, B):")
     for ch_idx in range(num_ch):
         if (viz_slope_hists):
-            plt.hist(ch_slopes[ch_idx], bins=distr_bins)
-            plt.show(block=False)
+            plot_slope_hist(ch_slopes[ch_idx], distr_bins, f'{color_chs[ch_idx]}, aperture variation')
         
         ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins, sel_bins=np.arange(7, 20)))
 
@@ -504,14 +538,7 @@ elif (expsr_option == "ISO"):
     print("gamma of (R, G, B):")
     for ch_idx in range(num_ch):
         if (viz_slope_hists):
-            plt.figure(dpi=200)
-            plt.title(f'{color_chs[ch_idx]}, ISO variation')
-            plt.hist(ch_slopes[ch_idx], bins=distr_bins)
-            plt.yticks(fontsize=14)
-            plt.xticks(fontsize=14)
-            plt.xlabel("slope", fontsize=14)
-            plt.ylabel("number of line segments", fontsize=14)
-            plt.show(block=False)
+            plot_slope_hist(ch_slopes[ch_idx], distr_bins, f'{color_chs[ch_idx]}, ISO variation')
         
         ch_slope_means.append(estimate_gamma(color_chs[ch_idx], ch_slopes[ch_idx], distr_bins))
 

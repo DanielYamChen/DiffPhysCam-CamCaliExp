@@ -12,7 +12,7 @@ import os
 import rawpy
 import cv2
 import matplotlib
-# matplotlib.use("TkAgg")
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import scipy
 from sklearn.linear_model import LinearRegression
@@ -22,13 +22,14 @@ import json
 #########################
 #### Parse arguments ####
 #########################
-# parser = argparse.ArgumentParser(description='noise_calibrate_precise')
-# parser.add_argument('--viz_result', action='store_true', help='visualize result')
+parser = argparse.ArgumentParser(description='noise_calibrate_precise')
+parser.add_argument('--viz_result', action='store_true', help='visualize result')
 
-# args = parser.parse_args()
-# viz_result = args.viz_result
+args = parser.parse_args()
+viz_result = args.viz_result
 
-viz_result = True
+## Debug
+# viz_result = True
 
 ####################
 #### Parameters ####
@@ -165,6 +166,16 @@ for img_idx, img_name in enumerate(img_names):
     print(f"    R^2         = {r2[0]: .4f},{r2[1]: .4f},{r2[2]: .4f}")
 print()
 
+## points with a negative normalized mean: block mean below the offset b of Eq. 8 (kept in the regressions)
+print(f"negative normalized means (mean - b < 0), b_RGB = {expsr2dv_biases}:")
+for ch_idx, ch_name in enumerate(['R', 'G', 'B']):
+    num_pts = sum(Xs.shape[0] for Xs in img_Xs)
+    neg = [(img_names[i], int(np.sum(img_Xs[i][:, ch_idx] < 0))) for i in range(num_img)]
+    neg = [(name, n) for name, n in neg if n > 0]
+    print(f"    {ch_name}: {sum(n for _, n in neg)} of {num_pts} points, in {len(neg)} of {num_img} conditions "
+          + (", ".join(f"{name[:-4]} ({n})" for name, n in neg) if neg else ""))
+print()
+
 #### viz ####
 if (viz_result):
     cmap = plt.get_cmap('tab10' if num_img <= 10 else 'tab20' if num_img <= 20 else 'turbo')
@@ -196,14 +207,14 @@ if (viz_result):
 
         # plt.ylim([0, 8e-8])
         plt.xlabel("normalized DV mean [DV]", fontsize=fontsize)
-        plt.ylabel("normalized DV variance [DV]", fontsize=fontsize)
+        plt.ylabel("normalized DV variance [DV$^2$]", fontsize=fontsize)
         plt.xticks(fontsize=fontsize)
         plt.yticks(fontsize=fontsize)
         # plt.yaxis.offsetText.set_fontsize(fontsize)
         ## split legend into two boxes: first half at top-left, rest at bottom-right
         num_leg1 = (num_img + 1) // 2 # 7 for 13 images
         leg_kwargs = dict(
-            title=r"(ISO, t), R$^2$",
+            title=r"(gain [dB], t [ms]), R$^2$",
             title_fontsize=fontsize * 1.0, fontsize=fontsize * 1.0,
             handlelength=1.0,  # width of the marker area (default 2.0); dot sits in its center
             handletextpad=0.3, # gap between marker area and text (default 0.8)
